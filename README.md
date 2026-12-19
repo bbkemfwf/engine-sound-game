@@ -10,7 +10,7 @@ Open `index.html` in a modern browser, or serve the folder locally:
 python3 -m http.server 8000
 ```
 
-Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City uses straight city streets, sidewalks, nearby buildings, traffic lights, and discoverable locations instead of a highway. Audio starts after a user interaction, as required by browser autoplay rules.
+Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City now uses a coordinate-based 10 km × 10 km world with 12 connected districts, a connected road grid, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, and coordinate-based discoveries. Audio starts after a user interaction, as required by browser autoplay rules.
 
 ## Game modes
 
@@ -50,10 +50,10 @@ Touch controls appear on touch devices and small screens.
 
 ## Tests
 
-The physics, modes, customization, progression, garage, and unlock logic tests use Node's built-in test runner:
+The physics, modes, customization, progression, garage, unlock, and open-world city tests use Node's built-in test runner:
 
 ```bash
-node --test tests/logic.test.js
+node --test tests/logic.test.js tests/city.test.js
 ```
 
 See `ROADMAP.md` for the current architecture and later development phases.

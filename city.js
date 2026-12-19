@@ -1,0 +1,669 @@
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  } else {
+    root.CityEngine = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  const CareerData = root.CareerData || (typeof require === 'function' ? require('./career.js') : null);
+  if (!CareerData) throw new Error('Career data failed to load');
+
+  const CITY_SIZE = 10000;
+  const BLOCK_SIZE = 500;
+  const ROAD_HALF_WIDTH = 8;
+  const MAJOR_ROAD_HALF_WIDTH = 12;
+  const VIEW_DISTANCE = 280;
+  const PEDESTRIAN_COUNT = 140;
+  const TRAFFIC_COUNT = 70;
+  const DISTRICT_WIDTH = CITY_SIZE / 4;
+  const DISTRICT_HEIGHT = CITY_SIZE / 3;
+  const DISTRICT_DEFINITIONS = [
+    { id: 'old-town', name: 'Old Town', col: 0, row: 0, ground: [0.16, 0.14, 0.12], palette: [[0.42, 0.3, 0.22], [0.5, 0.38, 0.28], [0.35, 0.27, 0.22]] },
+    { id: 'downtown', name: 'Downtown', col: 1, row: 0, ground: [0.1, 0.11, 0.14], palette: [[0.16, 0.22, 0.32], [0.2, 0.28, 0.38], [0.12, 0.18, 0.28]] },
+    { id: 'financial', name: 'Financial District', col: 2, row: 0, ground: [0.11, 0.12, 0.15], palette: [[0.22, 0.25, 0.34], [0.28, 0.3, 0.38], [0.18, 0.22, 0.3]] },
+    { id: 'university', name: 'University District', col: 3, row: 0, ground: [0.12, 0.15, 0.12], palette: [[0.34, 0.3, 0.26], [0.4, 0.36, 0.3], [0.28, 0.32, 0.36]] },
+    { id: 'residential', name: 'Residential District', col: 0, row: 1, ground: [0.1, 0.16, 0.1], palette: [[0.48, 0.36, 0.28], [0.42, 0.42, 0.38], [0.52, 0.44, 0.34]] },
+    { id: 'shopping', name: 'Shopping District', col: 1, row: 1, ground: [0.13, 0.13, 0.15], palette: [[0.36, 0.28, 0.4], [0.42, 0.34, 0.3], [0.28, 0.36, 0.42]] },
+    { id: 'park', name: 'Park and Recreation', col: 2, row: 1, ground: [0.06, 0.18, 0.08], palette: [[0.08, 0.26, 0.1], [0.1, 0.3, 0.12], [0.06, 0.22, 0.08]] },
+    { id: 'industrial', name: 'Industrial District', col: 3, row: 1, ground: [0.14, 0.14, 0.15], palette: [[0.3, 0.3, 0.32], [0.36, 0.34, 0.32], [0.26, 0.28, 0.3]] },
+    { id: 'waterfront', name: 'Waterfront', col: 0, row: 2, ground: [0.1, 0.16, 0.18], palette: [[0.28, 0.38, 0.44], [0.36, 0.42, 0.46], [0.24, 0.34, 0.4]] },
+    { id: 'suburbs', name: 'Suburbs', col: 1, row: 2, ground: [0.1, 0.17, 0.1], palette: [[0.46, 0.38, 0.3], [0.5, 0.46, 0.38], [0.4, 0.42, 0.36]] },
+    { id: 'entertainment', name: 'Entertainment District', col: 2, row: 2, ground: [0.12, 0.1, 0.16], palette: [[0.32, 0.2, 0.42], [0.42, 0.24, 0.36], [0.24, 0.26, 0.44]] },
+    { id: 'highway', name: 'Highway District', col: 3, row: 2, ground: [0.12, 0.13, 0.14], palette: [[0.26, 0.28, 0.32], [0.32, 0.32, 0.34], [0.22, 0.24, 0.28]] }
+  ];
+  const DISTRICTS = DISTRICT_DEFINITIONS.map((district) => ({
+    ...district,
+    minX: district.col * DISTRICT_WIDTH,
+    maxX: (district.col + 1) * DISTRICT_WIDTH,
+    minZ: district.row * DISTRICT_HEIGHT,
+    maxZ: (district.row + 1) * DISTRICT_HEIGHT
+  }));
+  const CITY_LOCATIONS = CareerData.CAREER_LOCATIONS.map((location, index) => ({
+    ...location,
+    x: 1000 + (index % 5) * 2000,
+    z: 1000 + Math.floor(index / 5) * 2000,
+    radius: 60
+  }));
+  const PEDESTRIAN_COLORS = [[0.8, 0.25, 0.2], [0.2, 0.35, 0.75], [0.85, 0.65, 0.2], [0.25, 0.6, 0.35], [0.65, 0.3, 0.7], [0.85, 0.85, 0.85]];
+  const SKIN_COLORS = [[0.95, 0.75, 0.58], [0.8, 0.58, 0.4], [0.55, 0.36, 0.24], [0.35, 0.22, 0.16]];
+  const TRAFFIC_COLORS = [[0.7, 0.1, 0.1], [0.1, 0.25, 0.65], [0.8, 0.8, 0.82], [0.15, 0.15, 0.18], [0.75, 0.55, 0.1], [0.2, 0.5, 0.35]];
+  const blockCache = new Map();
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function hash(x, z, salt = 0) {
+    const value = Math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453123;
+    return value - Math.floor(value);
+  }
+
+  function getDistrictAt(x, z) {
+    const col = clamp(Math.floor(x / DISTRICT_WIDTH), 0, 3);
+    const row = clamp(Math.floor(z / DISTRICT_HEIGHT), 0, 2);
+    return DISTRICTS.find((district) => district.col === col && district.row === row) || DISTRICTS[0];
+  }
+
+  function getRoadInfo(x, z) {
+    const nearestX = clamp(Math.round(x / BLOCK_SIZE) * BLOCK_SIZE, 0, CITY_SIZE);
+    const nearestZ = clamp(Math.round(z / BLOCK_SIZE) * BLOCK_SIZE, 0, CITY_SIZE);
+    const verticalDistance = Math.abs(x - nearestX);
+    const horizontalDistance = Math.abs(z - nearestZ);
+    const verticalHalf = nearestX % 1000 === 0 ? MAJOR_ROAD_HALF_WIDTH : ROAD_HALF_WIDTH;
+    const horizontalHalf = nearestZ % 1000 === 0 ? MAJOR_ROAD_HALF_WIDTH : ROAD_HALF_WIDTH;
+    return {
+      onRoad: verticalDistance <= verticalHalf || horizontalDistance <= horizontalHalf,
+      nearestX,
+      nearestZ,
+      verticalDistance,
+      horizontalDistance,
+      verticalHalf,
+      horizontalHalf,
+      major: nearestX % 1000 === 0 || nearestZ % 1000 === 0
+    };
+  }
+
+  function isRoadAt(x, z) {
+    return getRoadInfo(x, z).onRoad;
+  }
+
+  function getBlockFeatures(blockX, blockZ) {
+    const key = `${blockX}:${blockZ}`;
+    if (blockCache.has(key)) return blockCache.get(key);
+    if (blockX < 0 || blockZ < 0 || blockX * BLOCK_SIZE >= CITY_SIZE || blockZ * BLOCK_SIZE >= CITY_SIZE) return { buildings: [], trees: [] };
+    const minX = blockX * BLOCK_SIZE;
+    const minZ = blockZ * BLOCK_SIZE;
+    const centerX = minX + BLOCK_SIZE / 2;
+    const centerZ = minZ + BLOCK_SIZE / 2;
+    const district = getDistrictAt(centerX, centerZ);
+    const buildings = [];
+    const trees = [];
+    const margin = 20;
+    const availableWidth = BLOCK_SIZE - margin * 2;
+    const availableDepth = BLOCK_SIZE - margin * 2;
+    if (district.id === 'park') {
+      for (let index = 0; index < 9; index += 1) {
+        trees.push({
+          x: minX + margin + hash(minX, minZ, index + 1) * availableWidth,
+          z: minZ + margin + hash(minX, minZ, index + 11) * availableDepth,
+          size: 2.5 + hash(minX, minZ, index + 21) * 2.5
+        });
+      }
+    } else {
+      let count = 3;
+      let minWidth = 55;
+      let minDepth = 55;
+      let minHeight = 8;
+      let maxHeight = 24;
+      if (district.id === 'downtown') {
+        count = 3;
+        minWidth = 75;
+        minDepth = 75;
+        minHeight = 45;
+        maxHeight = 170;
+      } else if (district.id === 'financial') {
+        count = 3;
+        minWidth = 85;
+        minDepth = 85;
+        minHeight = 60;
+        maxHeight = 220;
+      } else if (district.id === 'industrial') {
+        count = 1;
+        minWidth = 220;
+        minDepth = 180;
+        minHeight = 12;
+        maxHeight = 22;
+      } else if (district.id === 'residential' || district.id === 'suburbs') {
+        count = 4;
+        minWidth = 55;
+        minDepth = 55;
+        minHeight = 5;
+        maxHeight = 10;
+      } else if (district.id === 'highway') {
+        count = 1;
+        minWidth = 120;
+        minDepth = 100;
+        minHeight = 8;
+        maxHeight = 18;
+      }
+      for (let index = 0; index < count; index += 1) {
+        const width = minWidth + hash(minX, minZ, index + 31) * Math.min(90, availableWidth - minWidth);
+        const depth = minDepth + hash(minX, minZ, index + 41) * Math.min(90, availableDepth - minDepth);
+        const columns = count === 4 ? 2 : count === 1 ? 1 : 2;
+        const rows = count === 4 ? 2 : count === 1 ? 1 : 2;
+        const column = index % columns;
+        const row = Math.floor(index / columns) % rows;
+        const cellWidth = availableWidth / columns;
+        const cellDepth = availableDepth / rows;
+        const x = minX + margin + cellWidth * (column + 0.5) + (hash(minX, minZ, index + 51) - 0.5) * Math.max(0, cellWidth - width) * 0.35;
+        const z = minZ + margin + cellDepth * (row + 0.5) + (hash(minX, minZ, index + 61) - 0.5) * Math.max(0, cellDepth - depth) * 0.35;
+        const height = minHeight + hash(minX, minZ, index + 71) * (maxHeight - minHeight);
+        const color = district.palette[index % district.palette.length];
+        buildings.push({ x, z, width: Math.min(width, cellWidth * 0.9), depth: Math.min(depth, cellDepth * 0.9), height, color, district: district.id });
+      }
+      if (district.id === 'residential' || district.id === 'suburbs' || district.id === 'university') {
+        for (let index = 0; index < 3; index += 1) {
+          trees.push({
+            x: minX + margin + hash(minX, minZ, index + 81) * availableWidth,
+            z: minZ + margin + hash(minX, minZ, index + 91) * availableDepth,
+            size: 1.8 + hash(minX, minZ, index + 101) * 1.5
+          });
+        }
+      }
+    }
+    const features = { buildings, trees };
+    if (blockCache.size > 512) blockCache.clear();
+    blockCache.set(key, features);
+    return features;
+  }
+
+  function getNearbyFeatures(x, z, radius = VIEW_DISTANCE) {
+    const buildings = [];
+    const trees = [];
+    const minBlockX = Math.floor((x - radius) / BLOCK_SIZE);
+    const maxBlockX = Math.floor((x + radius) / BLOCK_SIZE);
+    const minBlockZ = Math.floor((z - radius) / BLOCK_SIZE);
+    const maxBlockZ = Math.floor((z + radius) / BLOCK_SIZE);
+    for (let blockX = minBlockX; blockX <= maxBlockX; blockX += 1) {
+      for (let blockZ = minBlockZ; blockZ <= maxBlockZ; blockZ += 1) {
+        const features = getBlockFeatures(blockX, blockZ);
+        features.buildings.forEach((building) => {
+          if (Math.hypot(building.x - x, building.z - z) <= radius + Math.max(building.width, building.depth)) buildings.push(building);
+        });
+        features.trees.forEach((tree) => {
+          if (Math.hypot(tree.x - x, tree.z - z) <= radius) trees.push(tree);
+        });
+      }
+    }
+    return { buildings, trees };
+  }
+
+  function collidesWithBuilding(x, z) {
+    const blockX = Math.floor(x / BLOCK_SIZE);
+    const blockZ = Math.floor(z / BLOCK_SIZE);
+    for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
+      for (let offsetZ = -1; offsetZ <= 1; offsetZ += 1) {
+        const features = getBlockFeatures(blockX + offsetX, blockZ + offsetZ);
+        const hit = features.buildings.some((building) => (
+          Math.abs(x - building.x) <= building.width / 2 + 1.4 &&
+          Math.abs(z - building.z) <= building.depth / 2 + 1.4
+        ));
+        if (hit) return true;
+      }
+    }
+    return false;
+  }
+
+  function createPedestrians() {
+    const pedestrians = [];
+    for (let index = 0; index < PEDESTRIAN_COUNT; index += 1) {
+      const district = DISTRICTS[Math.floor(hash(index, 17, 1) * DISTRICTS.length)];
+      const vertical = hash(index, 23, 2) > 0.5;
+      const road = Math.round((vertical ? district.minX + hash(index, 29, 3) * (district.maxX - district.minX) : district.minZ + hash(index, 29, 3) * (district.maxZ - district.minZ)) / BLOCK_SIZE) * BLOCK_SIZE;
+      const along = vertical ? district.minZ + hash(index, 31, 4) * (district.maxZ - district.minZ) : district.minX + hash(index, 31, 4) * (district.maxX - district.minX);
+      const side = hash(index, 37, 5) > 0.5 ? 1 : -1;
+      const offset = ROAD_HALF_WIDTH + 3 + hash(index, 41, 6) * 2;
+      pedestrians.push({
+        id: index,
+        x: vertical ? clamp(road + side * offset, 5, CITY_SIZE - 5) : along,
+        z: vertical ? along : clamp(road + side * offset, 5, CITY_SIZE - 5),
+        axis: vertical ? 'z' : 'x',
+        direction: hash(index, 43, 7) > 0.5 ? 1 : -1,
+        speed: 1 + hash(index, 47, 8) * 1.4,
+        color: PEDESTRIAN_COLORS[index % PEDESTRIAN_COLORS.length],
+        skin: SKIN_COLORS[index % SKIN_COLORS.length],
+        phase: hash(index, 53, 9) * Math.PI * 2,
+        wait: 0
+      });
+    }
+    return pedestrians;
+  }
+
+  function createTraffic() {
+    const traffic = [];
+    for (let index = 0; index < TRAFFIC_COUNT; index += 1) {
+      const district = DISTRICTS[Math.floor(hash(index, 59, 10) * DISTRICTS.length)];
+      const vertical = hash(index, 61, 11) > 0.5;
+      const road = Math.round((vertical ? district.minX + hash(index, 67, 12) * (district.maxX - district.minX) : district.minZ + hash(index, 67, 12) * (district.maxZ - district.minZ)) / BLOCK_SIZE) * BLOCK_SIZE;
+      const along = vertical ? district.minZ + hash(index, 71, 13) * (district.maxZ - district.minZ) : district.minX + hash(index, 71, 13) * (district.maxX - district.minX);
+      const direction = hash(index, 73, 14) > 0.5 ? 1 : -1;
+      const lane = direction * (ROAD_HALF_WIDTH * 0.45);
+      traffic.push({
+        id: index,
+        x: vertical ? clamp(road + lane, 5, CITY_SIZE - 5) : along,
+        z: vertical ? along : clamp(road + lane, 5, CITY_SIZE - 5),
+        axis: vertical ? 'z' : 'x',
+        road,
+        direction,
+        speed: 8 + hash(index, 79, 15) * 12,
+        color: TRAFFIC_COLORS[index % TRAFFIC_COLORS.length],
+        personality: hash(index, 83, 16)
+      });
+    }
+    return traffic;
+  }
+
+  function createCityState(baseState, position) {
+    const start = position || { x: BLOCK_SIZE, z: BLOCK_SIZE, heading: 0 };
+    const startX = Number.isFinite(Number(start.x)) ? Number(start.x) : BLOCK_SIZE;
+    const startZ = Number.isFinite(Number(start.z)) ? Number(start.z) : BLOCK_SIZE;
+    const city = {
+      x: clamp(startX, 10, CITY_SIZE - 10),
+      z: clamp(startZ, 10, CITY_SIZE - 10),
+      heading: Number.isFinite(start.heading) ? start.heading : 0,
+      elapsed: 0,
+      distance: 0,
+      district: getDistrictAt(startX, startZ).name,
+      discovered: [],
+      pedestrians: createPedestrians(),
+      traffic: createTraffic(),
+      collisionCooldown: 0
+    };
+    if (baseState) baseState.city = city;
+    return city;
+  }
+
+  function trafficLightRed(x, z, axis, elapsed) {
+    const phase = Math.floor(elapsed / 7 + hash(x, z, 17) * 3) % 2;
+    return axis === 'z' ? phase === 0 : phase === 1;
+  }
+
+  function wrapAgent(agent) {
+    if (agent.axis === 'z') {
+      if (agent.z < 0) agent.z = CITY_SIZE;
+      if (agent.z > CITY_SIZE) agent.z = 0;
+    } else {
+      if (agent.x < 0) agent.x = CITY_SIZE;
+      if (agent.x > CITY_SIZE) agent.x = 0;
+    }
+  }
+
+  function updatePedestrians(city, state, dt) {
+    city.pedestrians.forEach((pedestrian) => {
+      if (pedestrian.wait > 0) {
+        pedestrian.wait = Math.max(0, pedestrian.wait - dt);
+        return;
+      }
+      const nearestX = Math.round(pedestrian.x / BLOCK_SIZE) * BLOCK_SIZE;
+      const nearestZ = Math.round(pedestrian.z / BLOCK_SIZE) * BLOCK_SIZE;
+      const nearIntersection = Math.abs(pedestrian.x - nearestX) < 5 && Math.abs(pedestrian.z - nearestZ) < 5;
+      if (nearIntersection && trafficLightRed(nearestX, nearestZ, pedestrian.axis, city.elapsed)) {
+        pedestrian.wait = 0.8 + hash(pedestrian.id, city.elapsed, 19) * 1.5;
+        return;
+      }
+      if (pedestrian.axis === 'z') pedestrian.z += pedestrian.direction * pedestrian.speed * dt;
+      else pedestrian.x += pedestrian.direction * pedestrian.speed * dt;
+      const distanceToPlayer = Math.hypot(pedestrian.x - city.x, pedestrian.z - city.z);
+      if (distanceToPlayer < 3 && state.speed > 4) {
+        pedestrian.x += (pedestrian.x - city.x) * dt * 4;
+        pedestrian.z += (pedestrian.z - city.z) * dt * 4;
+        if (distanceToPlayer < 1.4) {
+          state.speed *= 0.75;
+          state.message = 'Pedestrian nearby — slow down';
+          state.messageTime = 1.5;
+        }
+      }
+      wrapAgent(pedestrian);
+    });
+  }
+
+  function updateTraffic(city, state, dt) {
+    city.collisionCooldown = Math.max(0, city.collisionCooldown - dt);
+    city.traffic.forEach((vehicle) => {
+      const nearestX = Math.round(vehicle.x / BLOCK_SIZE) * BLOCK_SIZE;
+      const nearestZ = Math.round(vehicle.z / BLOCK_SIZE) * BLOCK_SIZE;
+      const nearIntersection = Math.abs(vehicle.x - nearestX) < 14 && Math.abs(vehicle.z - nearestZ) < 14;
+      let stopped = nearIntersection && trafficLightRed(nearestX, nearestZ, vehicle.axis, city.elapsed);
+      const forwardX = vehicle.axis === 'x' ? vehicle.direction : 0;
+      const forwardZ = vehicle.axis === 'z' ? vehicle.direction : 0;
+      const playerDX = city.x - vehicle.x;
+      const playerDZ = city.z - vehicle.z;
+      const ahead = playerDX * forwardX + playerDZ * forwardZ;
+      const distanceToPlayer = Math.hypot(playerDX, playerDZ);
+      if (ahead > 0 && ahead < 16 && distanceToPlayer < 12) stopped = true;
+      if (!stopped) {
+        if (vehicle.axis === 'z') vehicle.z += vehicle.direction * vehicle.speed * dt;
+        else vehicle.x += vehicle.direction * vehicle.speed * dt;
+      }
+      wrapAgent(vehicle);
+      if (distanceToPlayer < 3.2 && city.collisionCooldown <= 0) {
+        city.collisionCooldown = 1;
+        state.speed *= 0.55;
+        state.damage = clamp(state.damage + 5, 0, 100);
+        state.message = 'Traffic collision!';
+        state.messageTime = 1.5;
+      }
+    });
+  }
+
+  function updateState(state, input, dt, logic) {
+    if (state.gameOver) return state;
+    if (!state.city) createCityState(state);
+    const city = state.city;
+    const step = clamp(dt, 0, 0.05);
+    const car = logic.customizationStats(logic.getCar(state.carId), state.customization);
+    const throttle = input.throttle ? 1 : 0;
+    const brake = input.brake ? 1 : 0;
+    const handbrake = input.handbrake ? 1 : 0;
+    const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    let acceleration = -0.25 - state.speed * 0.015;
+    if (throttle) acceleration += car.acceleration * (1 - state.speed / car.maxSpeed);
+    if (brake) acceleration -= state.speed > 0 ? car.brake : 3;
+    if (handbrake) acceleration -= state.speed * 0.35;
+    state.speed = clamp(state.speed + acceleration * step, 0, car.maxSpeed);
+    const previousX = city.x;
+    const previousZ = city.z;
+    const speedFactor = clamp(state.speed / 8, 0, 1);
+    const grip = car.grip * (handbrake ? 0.55 : 1) * (state.offRoad ? 0.65 : 1) * (state.weather === 'rain' ? 0.75 : 1);
+    city.heading += steer * (0.35 + state.speed * 0.018) * car.handling * grip * speedFactor * (handbrake ? 1.45 : 1) * step;
+    city.x += Math.sin(city.heading) * state.speed * step;
+    city.z += Math.cos(city.heading) * state.speed * step;
+    if (city.x < 10 || city.x > CITY_SIZE - 10 || city.z < 10 || city.z > CITY_SIZE - 10) {
+      city.x = clamp(city.x, 10, CITY_SIZE - 10);
+      city.z = clamp(city.z, 10, CITY_SIZE - 10);
+      state.speed *= 0.4;
+      state.damage = clamp(state.damage + 4, 0, 100);
+      state.message = 'City boundary';
+      state.messageTime = 1.5;
+    } else if (collidesWithBuilding(city.x, city.z)) {
+      city.x = previousX;
+      city.z = previousZ;
+      state.speed *= 0.2;
+      state.damage = clamp(state.damage + 6, 0, 100);
+      state.message = 'Building collision!';
+      state.messageTime = 1.5;
+    }
+    const road = getRoadInfo(city.x, city.z);
+    state.offRoad = !road.onRoad;
+    if (state.offRoad) {
+      state.speed = Math.max(0, state.speed - 10 * step);
+      state.damage = clamp(state.damage + step * 1.5, 0, 100);
+    }
+    state.drifting = Boolean(handbrake && Math.abs(steer) > 0 && state.speed > 10);
+    if (state.drifting) {
+      state.driftScore += state.speed * step * Math.abs(steer) * 0.18;
+      state.suspension = clamp(state.suspension + steer * step * 2, -1, 1);
+    } else {
+      state.suspension *= Math.pow(0.05, step);
+    }
+    city.elapsed += step;
+    city.distance += state.speed * step;
+    state.progress += state.speed * step;
+    updatePedestrians(city, state, step);
+    updateTraffic(city, state, step);
+    while (state.progress >= state.nextCheckpoint) {
+      state.checkpoints += 1;
+      state.nextCheckpoint += logic.CHECKPOINT_INTERVAL;
+      state.message = `Checkpoint ${state.checkpoints}! +100 pts`;
+      state.messageTime = 2.5;
+    }
+    if (state.automatic) {
+      state.gear = state.speed < 0.2 && !throttle ? 0 : logic.automaticGear(state.speed, car.maxSpeed);
+    }
+    state.rpm = logic.rpmFor(state.speed, state.gear, car.maxSpeed);
+    const district = getDistrictAt(city.x, city.z);
+    if (district.name !== city.district) {
+      city.district = district.name;
+      state.message = `Entering ${district.name}`;
+      state.messageTime = 2.5;
+    }
+    state.messageTime = Math.max(0, state.messageTime - step);
+    return state;
+  }
+
+  function getNearbyLocations(x, z, radius = 60) {
+    return CITY_LOCATIONS.filter((location) => Math.hypot(location.x - x, location.z - z) <= (location.radius || radius));
+  }
+
+  function getCamera(state, cameraMode, now) {
+    const city = state.city;
+    const forwardX = Math.sin(city.heading);
+    const forwardZ = Math.cos(city.heading);
+    const rightX = Math.cos(city.heading);
+    const rightZ = -Math.sin(city.heading);
+    let eye;
+    let target;
+    let fov = Math.PI / 3;
+    if (cameraMode === 1) {
+      eye = [city.x + forwardX * 1.2, 1.25, city.z + forwardZ * 1.2];
+      target = [city.x + forwardX * 18, 1, city.z + forwardZ * 18];
+    } else if (cameraMode === 2) {
+      const orbit = Math.sin(now * 0.0003) * 4;
+      eye = [city.x + rightX * (7 + orbit) - forwardX * 5, 4.2, city.z + rightZ * (7 + orbit) - forwardZ * 5];
+      target = [city.x, 0.8, city.z + forwardZ * 2];
+    } else if (cameraMode === 3) {
+      const photo = state.photo || {};
+      const zoom = photo.zoom || 1;
+      const orbit = (photo.orbit || 0) + now * 0.0002;
+      eye = [city.x + Math.sin(orbit) * 8 * zoom, 3.2, city.z + Math.cos(orbit) * 8 * zoom];
+      target = [city.x, 0.8, city.z];
+      fov = ((photo.fov || 60) * Math.PI) / 180;
+    } else {
+      eye = [city.x - forwardX * 8, 3.4, city.z - forwardZ * 8];
+      target = [city.x + forwardX * 10, 1, city.z + forwardZ * 10];
+    }
+    return { carX: city.x, carZ: city.z, angle: city.heading, eye, target, fov };
+  }
+
+  function emptyData() {
+    return { positions: [], normals: [], colors: [] };
+  }
+
+  function normalize(vector) {
+    const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
+    return [vector[0] / length, vector[1] / length, vector[2] / length];
+  }
+
+  function cross(a, b) {
+    return [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0]
+    ];
+  }
+
+  function pushVertex(data, point, normal, color) {
+    data.positions.push(point[0], point[1], point[2]);
+    data.normals.push(normal[0], normal[1], normal[2]);
+    data.colors.push(color[0], color[1], color[2]);
+  }
+
+  function addTriangle(data, a, b, c, color) {
+    const normal = normalize(cross(
+      [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+      [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+    ));
+    pushVertex(data, a, normal, color);
+    pushVertex(data, b, normal, color);
+    pushVertex(data, c, normal, color);
+  }
+
+  function addQuad(data, a, b, c, d, color) {
+    addTriangle(data, a, b, c, color);
+    addTriangle(data, a, c, d, color);
+  }
+
+  function addBox(data, center, size, color) {
+    const x = center[0];
+    const y = center[1];
+    const z = center[2];
+    const width = size[0];
+    const height = size[1];
+    const depth = size[2];
+    const x0 = x - width / 2;
+    const x1 = x + width / 2;
+    const y0 = y - height / 2;
+    const y1 = y + height / 2;
+    const z0 = z - depth / 2;
+    const z1 = z + depth / 2;
+    const faces = [
+      [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+      [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
+      [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
+      [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
+      [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]],
+      [[x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]]
+    ];
+    faces.forEach((face) => addQuad(data, face[0], face[1], face[2], face[3], color));
+  }
+
+  function addRoadMesh(data, city) {
+    const minX = Math.max(0, Math.floor((city.x - VIEW_DISTANCE) / BLOCK_SIZE) * BLOCK_SIZE);
+    const maxX = Math.min(CITY_SIZE, Math.ceil((city.x + VIEW_DISTANCE) / BLOCK_SIZE) * BLOCK_SIZE);
+    const minZ = Math.max(0, Math.floor((city.z - VIEW_DISTANCE) / BLOCK_SIZE) * BLOCK_SIZE);
+    const maxZ = Math.min(CITY_SIZE, Math.ceil((city.z + VIEW_DISTANCE) / BLOCK_SIZE) * BLOCK_SIZE);
+    const z0 = city.z - VIEW_DISTANCE;
+    const z1 = city.z + VIEW_DISTANCE;
+    const x0 = city.x - VIEW_DISTANCE;
+    const x1 = city.x + VIEW_DISTANCE;
+    const segment = 20;
+    for (let roadX = minX; roadX <= maxX; roadX += BLOCK_SIZE) {
+      const half = roadX % 1000 === 0 ? MAJOR_ROAD_HALF_WIDTH : ROAD_HALF_WIDTH;
+      const roadColor = half > ROAD_HALF_WIDTH ? [0.18, 0.19, 0.22] : [0.15, 0.16, 0.19];
+      for (let segmentZ = Math.floor(z0 / segment) * segment; segmentZ < z1; segmentZ += segment) {
+        const nextZ = Math.min(segmentZ + segment, z1);
+        addQuad(data, [roadX - half, 0, segmentZ], [roadX + half, 0, segmentZ], [roadX + half, 0, nextZ], [roadX - half, 0, nextZ], roadColor);
+        addQuad(data, [roadX - half - 3, 0.01, segmentZ], [roadX - half, 0.01, segmentZ], [roadX - half, 0.01, nextZ], [roadX - half - 3, 0.01, nextZ], [0.32, 0.33, 0.35]);
+        addQuad(data, [roadX + half, 0.01, segmentZ], [roadX + half + 3, 0.01, segmentZ], [roadX + half + 3, 0.01, nextZ], [roadX + half, 0.01, nextZ], [0.32, 0.33, 0.35]);
+      }
+      for (let markZ = Math.floor(z0 / 20) * 20; markZ < z1; markZ += 20) {
+        addQuad(data, [roadX - 0.12, 0.03, markZ], [roadX + 0.12, 0.03, markZ], [roadX + 0.12, 0.03, markZ + 9], [roadX - 0.12, 0.03, markZ + 9], [0.85, 0.7, 0.2]);
+      }
+    }
+    for (let roadZ = minZ; roadZ <= maxZ; roadZ += BLOCK_SIZE) {
+      const half = roadZ % 1000 === 0 ? MAJOR_ROAD_HALF_WIDTH : ROAD_HALF_WIDTH;
+      const roadColor = half > ROAD_HALF_WIDTH ? [0.18, 0.19, 0.22] : [0.15, 0.16, 0.19];
+      for (let segmentX = Math.floor(x0 / segment) * segment; segmentX < x1; segmentX += segment) {
+        const nextX = Math.min(segmentX + segment, x1);
+        addQuad(data, [segmentX, 0, roadZ - half], [nextX, 0, roadZ - half], [nextX, 0, roadZ + half], [segmentX, 0, roadZ + half], roadColor);
+        addQuad(data, [segmentX, 0.01, roadZ - half - 3], [nextX, 0.01, roadZ - half - 3], [nextX, 0.01, roadZ - half], [segmentX, 0.01, roadZ - half], [0.32, 0.33, 0.35]);
+        addQuad(data, [segmentX, 0.01, roadZ + half], [nextX, 0.01, roadZ + half], [nextX, 0.01, roadZ + half + 3], [segmentX, 0.01, roadZ + half + 3], [0.32, 0.33, 0.35]);
+      }
+      for (let markX = Math.floor(x0 / 20) * 20; markX < x1; markX += 20) {
+        addQuad(data, [markX, 0.03, roadZ - 0.12], [markX + 9, 0.03, roadZ - 0.12], [markX + 9, 0.03, roadZ + 0.12], [markX, 0.03, roadZ + 0.12], [0.85, 0.7, 0.2]);
+      }
+    }
+    for (let roadX = minX; roadX <= maxX; roadX += BLOCK_SIZE) {
+      for (let roadZ = minZ; roadZ <= maxZ; roadZ += BLOCK_SIZE) {
+        if (Math.hypot(roadX - city.x, roadZ - city.z) > VIEW_DISTANCE) continue;
+        const poleX = roadX + MAJOR_ROAD_HALF_WIDTH + 2;
+        const poleZ = roadZ + MAJOR_ROAD_HALF_WIDTH + 2;
+        addBox(data, [poleX, 2.5, poleZ], [0.18, 5, 0.18], [0.35, 0.36, 0.4]);
+        const red = trafficLightRed(roadX, roadZ, 'z', city.elapsed);
+        addBox(data, [poleX, 5.1, poleZ], [0.45, 0.45, 0.45], red ? [0.95, 0.08, 0.08] : [0.08, 0.85, 0.25]);
+        const lampOn = stateNight(city);
+        addBox(data, [roadX - MAJOR_ROAD_HALF_WIDTH - 2, 5, roadZ - MAJOR_ROAD_HALF_WIDTH - 2], [0.35, 0.35, 0.35], lampOn ? [1, 0.85, 0.45] : [0.3, 0.3, 0.32]);
+      }
+    }
+  }
+
+  function stateNight(city) {
+    return city.timeOfDay === 'night' || city.timeOfDay === 'sunset';
+  }
+
+  function buildWorldMesh(state) {
+    const data = emptyData();
+    const city = state.city;
+    if (!city) return data;
+    city.timeOfDay = state.timeOfDay;
+    const groundSegment = 40;
+    const groundMinX = Math.floor((city.x - VIEW_DISTANCE) / groundSegment) * groundSegment;
+    const groundMinZ = Math.floor((city.z - VIEW_DISTANCE) / groundSegment) * groundSegment;
+    for (let groundX = groundMinX; groundX < city.x + VIEW_DISTANCE; groundX += groundSegment) {
+      for (let groundZ = groundMinZ; groundZ < city.z + VIEW_DISTANCE; groundZ += groundSegment) {
+        const nextX = Math.min(groundX + groundSegment, city.x + VIEW_DISTANCE);
+        const nextZ = Math.min(groundZ + groundSegment, city.z + VIEW_DISTANCE);
+        addQuad(
+          data,
+          [groundX, -0.12, groundZ],
+          [nextX, -0.12, groundZ],
+          [nextX, -0.12, nextZ],
+          [groundX, -0.12, nextZ],
+          getDistrictAt(groundX + groundSegment / 2, groundZ + groundSegment / 2).ground
+        );
+      }
+    }
+    addRoadMesh(data, city);
+    const features = getNearbyFeatures(city.x, city.z);
+    features.buildings.forEach((building) => {
+      addBox(data, [building.x, building.height / 2, building.z], [building.width, building.height, building.depth], building.color);
+      const windowColor = state.timeOfDay === 'night' ? [0.95, 0.72, 0.35] : [0.08, 0.16, 0.24];
+      const strips = building.height > 40 ? 4 : 2;
+      for (let index = 0; index < strips; index += 1) {
+        const windowY = building.height * (0.25 + index * 0.18);
+        addBox(data, [building.x, windowY, building.z + building.depth / 2 + 0.08], [building.width * 0.78, Math.max(1.2, building.height * 0.06), 0.16], windowColor);
+      }
+    });
+    features.trees.forEach((tree) => {
+      addBox(data, [tree.x, 1.5, tree.z], [0.45, 3, 0.45], [0.25, 0.16, 0.08]);
+      addBox(data, [tree.x, 3.8, tree.z], [tree.size * 2, tree.size * 2, tree.size * 2], [0.08, 0.32, 0.12]);
+    });
+    CITY_LOCATIONS.forEach((location) => {
+      if (Math.hypot(location.x - city.x, location.z - city.z) > VIEW_DISTANCE) return;
+      const discovered = city.discovered.includes(location.id);
+      const color = discovered ? [0.35, 0.38, 0.42] : [0.95, 0.65, 0.1];
+      addBox(data, [location.x - 5, 1.5, location.z], [0.45, 3, 0.45], color);
+      addBox(data, [location.x + 5, 1.5, location.z], [0.45, 3, 0.45], color);
+      addBox(data, [location.x, 3.1, location.z], [10.5, 0.35, 0.45], color);
+    });
+    city.pedestrians.forEach((pedestrian) => {
+      if (Math.hypot(pedestrian.x - city.x, pedestrian.z - city.z) > VIEW_DISTANCE) return;
+      const stride = Math.sin(city.elapsed * pedestrian.speed * 5 + pedestrian.phase) * 0.18;
+      addBox(data, [pedestrian.x - 0.14, 0.45 + stride, pedestrian.z], [0.18, 0.9, 0.22], [0.12, 0.14, 0.2]);
+      addBox(data, [pedestrian.x + 0.14, 0.45 - stride, pedestrian.z], [0.18, 0.9, 0.22], [0.12, 0.14, 0.2]);
+      addBox(data, [pedestrian.x, 1.25, pedestrian.z], [0.55, 0.75, 0.32], pedestrian.color);
+      addBox(data, [pedestrian.x, 1.85, pedestrian.z], [0.36, 0.36, 0.36], pedestrian.skin);
+    });
+    city.traffic.forEach((vehicle) => {
+      if (Math.hypot(vehicle.x - city.x, vehicle.z - city.z) > VIEW_DISTANCE) return;
+      const width = vehicle.axis === 'x' ? 4 : 1.8;
+      const depth = vehicle.axis === 'x' ? 1.8 : 4;
+      addBox(data, [vehicle.x, 0.65, vehicle.z], [width, 0.7, depth], vehicle.color);
+      addBox(data, [vehicle.x, 1.25, vehicle.z], [width * 0.75, 0.55, depth * 0.5], [0.06, 0.14, 0.22]);
+    });
+    return data;
+  }
+
+  return {
+    CITY_SIZE,
+    BLOCK_SIZE,
+    ROAD_HALF_WIDTH,
+    MAJOR_ROAD_HALF_WIDTH,
+    VIEW_DISTANCE,
+    DISTRICTS,
+    CITY_LOCATIONS,
+    getDistrictAt,
+    getRoadInfo,
+    isRoadAt,
+    getBlockFeatures,
+    getNearbyFeatures,
+    collidesWithBuilding,
+    createCityState,
+    updateState,
+    getNearbyLocations,
+    getCamera,
+    buildWorldMesh,
+    trafficLightRed
+  };
+});
