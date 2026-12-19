@@ -11,10 +11,14 @@
       <header class="hero">
         <p class="eyebrow">Arcade audio driving</p>
         <h1>Engine Sound Game</h1>
-        <p>Chase checkpoints, hold the road, and make the engine sing.</p>
+        <p>Choose your car, chase checkpoints, and make the engine sing in 3D.</p>
       </header>
-      <section class="game-shell" aria-label="Engine Sound Game">
-        <canvas id="game" width="960" height="600" aria-label="Top-down racing game"></canvas>
+      <section id="game-shell" class="game-shell" aria-label="Engine Sound Game">
+        <canvas id="game" width="960" height="600" aria-label="3D racing game"></canvas>
+        <div id="overlay" class="overlay">
+          <strong id="overlay-title">ENGINE SOUND GAME</strong>
+          <span id="overlay-subtitle">Press Start engine or Enter to drive</span>
+        </div>
         <div class="hud" aria-live="off">
           <div class="stat">
             <span>Speed</span>
@@ -26,7 +30,7 @@
             <strong id="gear">0</strong>
           </div>
           <div class="stat rpm-stat">
-            <span> RPM <b id="rpm">900</b></span>
+            <span>RPM <b id="rpm">900</b></span>
             <div class="rpm-track"><div id="rpm-fill"></div></div>
           </div>
           <div class="stat">
@@ -43,7 +47,13 @@
         <div class="controls-bar">
           <button id="start" class="primary" type="button">Start engine</button>
           <button id="transmission" type="button">Transmission: Auto</button>
+          <button id="camera" type="button">Camera: Chase</button>
           <button id="mute" type="button" aria-pressed="false">Sound: On</button>
+        </div>
+        <div class="garage-bar">
+          <label for="car-select">Car</label>
+          <select id="car-select" aria-label="Select car"></select>
+          <button id="owner" type="button" aria-pressed="false">Owner unlock: Off</button>
         </div>
         <div class="touch-controls" aria-label="Touch controls">
           <div class="steering">
@@ -62,15 +72,17 @@
           <li><kbd>W</kbd> or <kbd>↑</kbd> throttle</li>
           <li><kbd>S</kbd> or <kbd>↓</kbd> brake</li>
           <li><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> steer</li>
+          <li><kbd>C</kbd> switch chase, hood, and cinematic cameras</li>
           <li><kbd>X</kbd> toggle automatic/manual transmission</li>
           <li><kbd>Shift</kbd> upshift and <kbd>Ctrl</kbd> downshift in manual mode</li>
           <li><kbd>M</kbd> mute or unmute</li>
           <li><kbd>Enter</kbd> start or restart</li>
         </ul>
-        <p>Checkpoints add 15 seconds. Leaving the road slows you down and drains time faster.</p>
+        <p>Checkpoints add 15 seconds. Leaving the road slows you down and drains time faster. Owner unlock is a local mode that unlocks all 10 cars on this device.</p>
       </section>
     </main>
     <script src="logic.js"></script>
+    <script src="renderer.js"></script>
     <script src="game.js"></script>
   </body>
 </html>

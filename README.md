@@ -1,10 +1,10 @@
 # Engine Sound Game
 
-An original browser-based arcade driving game inspired by engine sound simulators. It uses a canvas road, checkpoint racing, automatic or manual gears, and synthesized Web Audio engine sound. No external assets or runtime dependencies are required.
+An original browser-based arcade driving game inspired by engine sound simulators. It uses a dependency-free WebGL 3D renderer with styled cars, lighting, fog, checkpoint gates, automatic or manual gears, and synthesized Web Audio engine sound.
 
 ## Play
 
-Open `index.html` in a modern browser, or serve the folder locally:
+Open `index.html` in a modern browser with WebGL enabled, or serve the folder locally:
 
 ```bash
 python3 -m http.server 8000
@@ -12,11 +12,16 @@ python3 -m http.server 8000
 
 Then visit `http://localhost:8000`. Press **Start engine** or **Enter** to begin. Audio starts after a user interaction, as required by browser autoplay rules.
 
+## Cars and owner mode
+
+The garage contains 10 cars with different colors, top speeds, acceleration, and handling. The first car is available by default. Use **Owner unlock** to unlock all 10 cars on this device; the setting is stored locally in your browser and is not GitHub authentication.
+
 ## Controls
 
 - **W / Up arrow:** throttle
 - **S / Down arrow:** brake
 - **A / D or Left / Right arrows:** steer
+- **C:** switch chase, hood, and cinematic cameras
 - **X:** toggle automatic and manual transmission
 - **Shift / Ctrl:** upshift or downshift in manual mode
 - **M:** mute or unmute
@@ -26,7 +31,7 @@ Touch controls appear on touch devices and small screens. Checkpoints add 15 sec
 
 ## Tests
 
-The physics and gear logic tests use Node's built-in test runner:
+The physics, gear, garage, and unlock logic tests use Node's built-in test runner:
 
 ```bash
 node --test tests/logic.test.js

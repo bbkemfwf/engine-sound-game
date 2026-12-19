@@ -1,0 +1,377 @@
+(() => {
+  function create(canvas, logic) {
+    const gl = canvas.getContext('webgl', { antialias: true }) || canvas.getContext('experimental-webgl');
+    if (!gl) return null;
+
+    const vertexSource = `
+      attribute vec3 aPosition;
+      attribute vec3 aNormal;
+      attribute vec3 aColor;
+      uniform mat4 uProjection;
+      uniform mat4 uView;
+      uniform mat4 uModel;
+      varying vec3 vColor;
+      varying vec3 vNormal;
+      varying float vDepth;
+      void main() {
+        vec4 worldPosition = uModel * vec4(aPosition, 1.0);
+        vec4 viewPosition = uView * worldPosition;
+        gl_Position = uProjection * viewPosition;
+        vColor = aColor;
+        vNormal = normalize((uModel * vec4(aNormal, 0.0)).xyz);
+        vDepth = -viewPosition.z;
+      }
+    `;
+    const fragmentSource = `
+      precision mediump float;
+      varying vec3 vColor;
+      varying vec3 vNormal;
+      varying float vDepth;
+      uniform vec3 uLightDirection;
+      void main() {
+        vec3 normal = normalize(vNormal);
+        float diffuse = 0.35 + 0.65 * abs(dot(normal, normalize(uLightDirection)));
+        vec3 color = vColor * diffuse;
+        float fogFactor = clamp((vDepth - 70.0) / 150.0, 0.0, 1.0);
+        vec3 fogColor = vec3(0.03, 0.06, 0.10);
+        color = mix(color, fogColor, fogFactor);
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `;
+
+    function compileShader(type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(shader) || 'Shader compilation failed');
+      }
+      return shader;
+    }
+
+    const program = gl.createProgram();
+    gl.attachShader(program, compileShader(gl.VERTEX_SHADER, vertexSource));
+    gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, fragmentSource));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) || 'Shader linking failed');
+    }
+    gl.useProgram(program);
+
+    const attributes = {
+      position: gl.getAttribLocation(program, 'aPosition'),
+      normal: gl.getAttribLocation(program, 'aNormal'),
+      color: gl.getAttribLocation(program, 'aColor')
+    };
+    const uniforms = {
+      projection: gl.getUniformLocation(program, 'uProjection'),
+      view: gl.getUniformLocation(program, 'uView'),
+      model: gl.getUniformLocation(program, 'uModel'),
+      light: gl.getUniformLocation(program, 'uLightDirection')
+    };
+
+    function createMesh() {
+      return {
+        position: gl.createBuffer(),
+        normal: gl.createBuffer(),
+        color: gl.createBuffer(),
+        count: 0
+      };
+    }
+
+    function updateMesh(mesh, data) {
+      const positions = new Float32Array(data.positions);
+      const normals = new Float32Array(data.normals);
+      const colors = new Float32Array(data.colors);
+      mesh.count = positions.length / 3;
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.position);
+      gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normal);
+      gl.bufferData(gl.ARRAY_BUFFER, normals, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.color);
+      gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
+    }
+
+    function drawMesh(mesh) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.position);
+      gl.enableVertexAttribArray(attributes.position);
+      gl.vertexAttribPointer(attributes.position, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normal);
+      gl.enableVertexAttribArray(attributes.normal);
+      gl.vertexAttribPointer(attributes.normal, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.color);
+      gl.enableVertexAttribArray(attributes.color);
+      gl.vertexAttribPointer(attributes.color, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+    }
+
+    function normalize(vector) {
+      const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
+      return [vector[0] / length, vector[1] / length, vector[2] / length];
+    }
+
+    function cross(a, b) {
+      return [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+      ];
+    }
+
+    function dot(a, b) {
+      return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function perspective(fov, aspect, near, far) {
+      const f = 1 / Math.tan(fov / 2);
+      return new Float32Array([
+        f / aspect, 0, 0, 0,
+        0, f, 0, 0,
+        0, 0, (far + near) / (near - far), -1,
+        0, 0, (2 * far * near) / (near - far), 0
+      ]);
+    }
+
+    function lookAt(eye, target, up) {
+      const z = normalize([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
+      const x = normalize(cross(up, z));
+      const y = cross(z, x);
+      return new Float32Array([
+        x[0], y[0], z[0], 0,
+        x[1], y[1], z[1], 0,
+        x[2], y[2], z[2], 0,
+        -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
+      ]);
+    }
+
+    function identityMatrix() {
+      return new Float32Array([
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1
+      ]);
+    }
+
+    function carModel(x, y, z, angle) {
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      return new Float32Array([
+        cosine, 0, -sine, 0,
+        0, 1, 0, 0,
+        sine, 0, cosine, 0,
+        x, y, z, 1
+      ]);
+    }
+
+    function emptyData() {
+      return { positions: [], normals: [], colors: [] };
+    }
+
+    function pushVertex(data, point, normal, color) {
+      data.positions.push(point[0], point[1], point[2]);
+      data.normals.push(normal[0], normal[1], normal[2]);
+      data.colors.push(color[0], color[1], color[2]);
+    }
+
+    function addTriangle(data, a, b, c, color) {
+      const normal = normalize(cross(
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+      ));
+      pushVertex(data, a, normal, color);
+      pushVertex(data, b, normal, color);
+      pushVertex(data, c, normal, color);
+    }
+
+    function addQuad(data, a, b, c, d, color) {
+      addTriangle(data, a, b, c, color);
+      addTriangle(data, a, c, d, color);
+    }
+
+    function addBox(data, center, size, color) {
+      const x = center[0];
+      const y = center[1];
+      const z = center[2];
+      const width = size[0];
+      const height = size[1];
+      const depth = size[2];
+      const x0 = x - width / 2;
+      const x1 = x + width / 2;
+      const y0 = y - height / 2;
+      const y1 = y + height / 2;
+      const z0 = z - depth / 2;
+      const z1 = z + depth / 2;
+      const faces = [
+        [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+        [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
+        [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
+        [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
+        [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]],
+        [[x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]]
+      ];
+      faces.forEach((face) => addQuad(data, face[0], face[1], face[2], face[3], color));
+    }
+
+    function buildWorldMesh(state) {
+      const data = emptyData();
+      const progress = state.progress;
+      const groundX = -logic.curveAt(progress + 80);
+      addQuad(
+        data,
+        [groundX - 250, -0.08, progress - 80],
+        [groundX + 250, -0.08, progress - 80],
+        [groundX + 250, -0.08, progress + 260],
+        [groundX - 250, -0.08, progress + 260],
+        [0.025, 0.1, 0.06]
+      );
+      const halfRoad = logic.ROAD_HALF_WIDTH;
+      for (let distance = progress - 40; distance < progress + 200; distance += 4) {
+        const nextDistance = distance + 4;
+        const x0 = -logic.curveAt(distance);
+        const x1 = -logic.curveAt(nextDistance);
+        const shade = Math.floor(distance / 4) % 2 === 0 ? [0.16, 0.18, 0.22] : [0.14, 0.16, 0.2];
+        addQuad(
+          data,
+          [x0 - halfRoad, 0, distance],
+          [x0 + halfRoad, 0, distance],
+          [x1 + halfRoad, 0, nextDistance],
+          [x1 - halfRoad, 0, nextDistance],
+          shade
+        );
+        addQuad(
+          data,
+          [x0 - halfRoad, 0.02, distance],
+          [x0 - halfRoad + 0.18, 0.02, distance],
+          [x1 - halfRoad + 0.18, 0.02, nextDistance],
+          [x1 - halfRoad, 0.02, nextDistance],
+          [0.85, 0.88, 0.92]
+        );
+        addQuad(
+          data,
+          [x0 + halfRoad - 0.18, 0.02, distance],
+          [x0 + halfRoad, 0.02, distance],
+          [x1 + halfRoad, 0.02, nextDistance],
+          [x1 + halfRoad - 0.18, 0.02, nextDistance],
+          [0.85, 0.88, 0.92]
+        );
+        if (Math.floor(distance / 4) % 2 === 0) {
+          addQuad(
+            data,
+            [x0 - 0.08, 0.03, distance],
+            [x0 + 0.08, 0.03, distance],
+            [x1 + 0.08, 0.03, nextDistance],
+            [x1 - 0.08, 0.03, nextDistance],
+            [0.95, 0.75, 0.1]
+          );
+        }
+        addQuad(
+          data,
+          [x0 - halfRoad, 0, distance],
+          [x0 - halfRoad, 0.55, distance],
+          [x1 - halfRoad, 0.55, nextDistance],
+          [x1 - halfRoad, 0, nextDistance],
+          [0.32, 0.36, 0.42]
+        );
+        addQuad(
+          data,
+          [x0 + halfRoad, 0, distance],
+          [x0 + halfRoad, 0.55, distance],
+          [x1 + halfRoad, 0.55, nextDistance],
+          [x1 + halfRoad, 0, nextDistance],
+          [0.32, 0.36, 0.42]
+        );
+      }
+      const checkpoint = state.nextCheckpoint;
+      if (checkpoint > progress - 40 && checkpoint < progress + 200) {
+        const x = -logic.curveAt(checkpoint);
+        const cyan = [0.05, 0.85, 0.95];
+        addBox(data, [x - halfRoad - 0.35, 1.5, checkpoint], [0.5, 3, 0.5], cyan);
+        addBox(data, [x + halfRoad + 0.35, 1.5, checkpoint], [0.5, 3, 0.5], cyan);
+        addBox(data, [x, 3.1, checkpoint], [halfRoad * 2 + 1.2, 0.35, 0.5], cyan);
+      }
+      return data;
+    }
+
+    function buildCarMesh(car) {
+      const data = emptyData();
+      const width = car.width;
+      const length = car.length;
+      const body = car.color;
+      const dark = [0.03, 0.035, 0.05];
+      const glass = [0.04, 0.12, 0.2];
+      addBox(data, [0, 0.04, 0], [width * 1.15, 0.05, length * 1.08], [0.01, 0.015, 0.02]);
+      addBox(data, [0, 0.65, 0], [width, 0.65, length], body);
+      addBox(data, [0, 1.12, -length * 0.08], [width * 0.78, 0.5, length * 0.42], glass);
+      addBox(data, [0, 1.4, -length * 0.08], [width * 0.82, 0.12, length * 0.44], body);
+      const wheelX = width / 2 + 0.08;
+      const wheelZ = length * 0.32;
+      [
+        [-wheelX, wheelZ],
+        [wheelX, wheelZ],
+        [-wheelX, -wheelZ],
+        [wheelX, -wheelZ]
+      ].forEach(([x, z]) => addBox(data, [x, 0.35, z], [0.28, 0.65, 0.65], dark));
+      const lightY = 0.72;
+      const lightZ = length / 2 + 0.04;
+      addBox(data, [-width * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
+      addBox(data, [width * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
+      addBox(data, [-width * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
+      addBox(data, [width * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
+      if (car.spoiler) {
+        addBox(data, [0, 1.15, -length * 0.42], [width * 0.9, 0.12, 0.35], body);
+        addBox(data, [-width * 0.35, 0.95, -length * 0.42], [0.12, 0.45, 0.12], dark);
+        addBox(data, [width * 0.35, 0.95, -length * 0.42], [0.12, 0.45, 0.12], dark);
+      }
+      return data;
+    }
+
+    const worldMesh = createMesh();
+    const carMesh = createMesh();
+    const identity = identityMatrix();
+    let renderedCarId = null;
+
+    function render(state, input, cameraMode, now) {
+      const car = logic.getCar(state.carId);
+      if (renderedCarId !== car.id) {
+        updateMesh(carMesh, buildCarMesh(car));
+        renderedCarId = car.id;
+      }
+      updateMesh(worldMesh, buildWorldMesh(state));
+      const carX = -logic.curveAt(state.progress) - state.lateral;
+      const carZ = state.progress;
+      const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      const angle = -steer * 0.12 - state.lateralVelocity * 0.025;
+      let eye;
+      let target;
+      if (cameraMode === 1) {
+        eye = [carX, 1.25, carZ + 1.2];
+        target = [carX, 1, carZ + 18];
+      } else if (cameraMode === 2) {
+        const orbit = Math.sin(now * 0.0003) * 4;
+        eye = [carX + 7 + orbit, 4.2, carZ - 5];
+        target = [carX, 0.8, carZ + 2];
+      } else {
+        eye = [carX, 3.4, carZ - 8];
+        target = [carX, 1, carZ + 10];
+      }
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0.03, 0.06, 0.1, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.useProgram(program);
+      gl.uniformMatrix4fv(uniforms.projection, false, perspective(Math.PI / 3, canvas.width / canvas.height, 0.1, 350));
+      gl.uniformMatrix4fv(uniforms.view, false, lookAt(eye, target, [0, 1, 0]));
+      gl.uniform3fv(uniforms.light, [0.4, 0.8, 0.3]);
+      gl.uniformMatrix4fv(uniforms.model, false, identity);
+      drawMesh(worldMesh);
+      gl.uniformMatrix4fv(uniforms.model, false, carModel(carX, 0, carZ, angle));
+      drawMesh(carMesh);
+    }
+
+    return { render };
+  }
+
+  window.EngineRenderer = { create };
+})();

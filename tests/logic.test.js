@@ -64,3 +64,26 @@ test('time running out ends the game', () => {
   assert.equal(state.gameOver, true);
   assert.equal(state.timeLeft, 0);
 });
+
+test('the garage contains 10 cars', () => {
+  assert.equal(logic.CARS.length, 10);
+  assert.equal(new Set(logic.CARS.map((car) => car.id)).size, 10);
+});
+
+test('owner mode unlocks every car', () => {
+  const lockedCar = logic.CARS[9].id;
+  assert.equal(logic.isCarUnlocked(lockedCar, false), false);
+  assert.equal(logic.isCarUnlocked(lockedCar, true), true);
+  assert.equal(logic.isCarUnlocked(logic.CARS[0].id, false), true);
+});
+
+test('selected cars use their own performance stats', () => {
+  const first = logic.createState(logic.CARS[0].id);
+  const last = logic.createState(logic.CARS[9].id);
+  for (let frame = 0; frame < 60; frame += 1) {
+    logic.updateState(first, { throttle: true }, 1 / 60);
+    logic.updateState(last, { throttle: true }, 1 / 60);
+  }
+  assert.notEqual(first.speed, last.speed);
+  assert.equal(last.carId, logic.CARS[9].id);
+});

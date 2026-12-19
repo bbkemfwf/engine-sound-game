@@ -1,8 +1,11 @@
 (() => {
   const logic = window.EngineLogic;
   const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
   const ui = {
+    gameShell: document.getElementById('game-shell'),
+    overlay: document.getElementById('overlay'),
+    overlayTitle: document.getElementById('overlay-title'),
+    overlaySubtitle: document.getElementById('overlay-subtitle'),
     speed: document.getElementById('speed'),
     gear: document.getElementById('gear'),
     rpm: document.getElementById('rpm'),
@@ -12,7 +15,10 @@
     message: document.getElementById('message'),
     start: document.getElementById('start'),
     transmission: document.getElementById('transmission'),
-    mute: document.getElementById('mute')
+    camera: document.getElementById('camera'),
+    mute: document.getElementById('mute'),
+    carSelect: document.getElementById('car-select'),
+    owner: document.getElementById('owner')
   };
   const input = {
     throttle: false,
@@ -20,11 +26,45 @@
     left: false,
     right: false
   };
+  const CAMERA_MODES = ['Chase', 'Hood', 'Cinematic'];
+  let ownerMode = false;
+  try {
+    ownerMode = window.localStorage.getItem('engine-owner-mode') === 'true';
+  } catch (error) {
+    ownerMode = false;
+  }
   let state = logic.createState();
   let started = false;
   let lastTime = 0;
   let audio = null;
   let muted = false;
+  let cameraMode = 0;
+  let renderer = null;
+  try {
+    renderer = window.EngineRenderer.create(canvas, logic);
+  } catch (error) {
+    renderer = null;
+  }
+  if (!renderer) {
+    ui.overlayTitle.textContent = '3D WebGL required';
+    ui.overlaySubtitle.textContent = 'Enable WebGL or try a modern browser to play.';
+    ui.start.disabled = true;
+    return;
+  }
+
+  function populateCarOptions() {
+    const preferred = logic.isCarUnlocked(state.carId, ownerMode) ? state.carId : logic.CARS[0].id;
+    ui.carSelect.innerHTML = '';
+    logic.CARS.forEach((car) => {
+      const option = document.createElement('option');
+      const locked = !logic.isCarUnlocked(car.id, ownerMode);
+      option.value = car.id;
+      option.textContent = `${car.name}${locked ? ' (locked)' : ''}`;
+      option.disabled = locked;
+      ui.carSelect.appendChild(option);
+    });
+    ui.carSelect.value = preferred;
+  }
 
   function ensureAudio() {
     if (audio) {
@@ -91,7 +131,7 @@
 
   function startGame() {
     ensureAudio();
-    state = logic.createState();
+    state = logic.createState(ui.carSelect.value || logic.CARS[0].id);
     started = true;
     lastTime = performance.now();
     resetInput();
@@ -105,125 +145,30 @@
     document.querySelectorAll('[data-control].active').forEach((button) => button.classList.remove('active'));
   }
 
-  function drawRoad() {
-    const width = canvas.width;
-    const height = canvas.height;
-    const scale = 4;
-    const carY = height * 0.74;
-    const currentCurve = logic.curveAt(state.progress);
-    const halfRoad = logic.ROAD_HALF_WIDTH * scale;
-    ctx.fillStyle = '#07150f';
-    ctx.fillRect(0, 0, width, height);
-    for (let index = -2; index < 16; index += 1) {
-      const cycle = height + 140;
-      const y = ((index * 70 + state.progress * scale * 0.15) % cycle + cycle) % cycle - 70;
-      ctx.fillStyle = index % 2 === 0 ? '#0b1f16' : '#0a1b13';
-      ctx.fillRect(0, y, width, 35);
-    }
-    for (let distance = state.progress - 50; distance < state.progress + 240; distance += 5) {
-      const nextDistance = distance + 5;
-      const y0 = carY - (distance - state.progress) * scale;
-      const y1 = carY - (nextDistance - state.progress) * scale;
-      if ((y0 < -60 && y1 < -60) || (y0 > height + 60 && y1 > height + 60)) continue;
-      const x0 = width / 2 + (logic.curveAt(distance) - currentCurve) * scale;
-      const x1 = width / 2 + (logic.curveAt(nextDistance) - currentCurve) * scale;
-      ctx.fillStyle = Math.floor(distance / 5) % 2 === 0 ? '#334155' : '#2f3b4c';
-      ctx.beginPath();
-      ctx.moveTo(x0 - halfRoad, y0);
-      ctx.lineTo(x0 + halfRoad, y0);
-      ctx.lineTo(x1 + halfRoad, y1);
-      ctx.lineTo(x1 - halfRoad, y1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x0 - halfRoad, y0);
-      ctx.lineTo(x1 - halfRoad, y1);
-      ctx.moveTo(x0 + halfRoad, y0);
-      ctx.lineTo(x1 + halfRoad, y1);
-      ctx.stroke();
-      if (Math.floor(distance / 5) % 2 === 0) {
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.8)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([10, 14]);
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
-    const checkpointY = carY - (state.nextCheckpoint - state.progress) * scale;
-    if (checkpointY > -40 && checkpointY < height + 40) {
-      const checkpointX = width / 2 + (logic.curveAt(state.nextCheckpoint) - currentCurve) * scale;
-      ctx.strokeStyle = '#22d3ee';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(checkpointX - halfRoad, checkpointY);
-      ctx.lineTo(checkpointX + halfRoad, checkpointY);
-      ctx.stroke();
-      ctx.fillStyle = '#a5f3fc';
-      ctx.font = '800 16px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillText('CHECKPOINT', checkpointX, checkpointY - 12);
+  function cycleCamera() {
+    cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
+    updateUI();
+  }
+
+  function saveOwnerMode() {
+    try {
+      window.localStorage.setItem('engine-owner-mode', String(ownerMode));
+      return true;
+    } catch (error) {
+      return false;
     }
   }
 
-  function drawCar() {
-    const scale = 4;
-    const x = canvas.width / 2 + state.lateral * scale;
-    const y = canvas.height * 0.74;
-    const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const angle = steer * 0.12 + state.lateralVelocity * 0.025;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.fillRect(-20, -32, 44, 76);
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(-25, -26, 7, 20);
-    ctx.fillRect(18, -26, 7, 20);
-    ctx.fillRect(-25, 14, 7, 20);
-    ctx.fillRect(18, 14, 7, 20);
-    ctx.fillStyle = state.offRoad ? '#f87171' : '#f97316';
-    ctx.fillRect(-18, -36, 36, 72);
-    ctx.fillStyle = '#fb923c';
-    ctx.fillRect(-14, -30, 28, 18);
-    ctx.fillStyle = '#164e63';
-    ctx.fillRect(-13, -12, 26, 22);
-    ctx.fillStyle = '#e0f2fe';
-    ctx.fillRect(-14, -34, 8, 5);
-    ctx.fillRect(6, -34, 8, 5);
-    ctx.fillStyle = '#fecaca';
-    ctx.fillRect(-14, 29, 8, 5);
-    ctx.fillRect(6, 29, 8, 5);
-    ctx.restore();
-  }
-
-  function drawOverlay() {
-    if (started && !state.gameOver) return;
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.62)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '800 44px system-ui';
-    ctx.fillText(state.gameOver ? 'TIME UP' : 'ENGINE SOUND GAME', canvas.width / 2, canvas.height / 2 - 30);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '500 20px system-ui';
-    const subtitle = state.gameOver ? 'Press Enter or Restart to try again' : 'Press Start engine or Enter to drive';
-    ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 20);
-  }
-
-  function draw() {
-    drawRoad();
-    drawCar();
-    if (state.offRoad && started && !state.gameOver) {
-      ctx.strokeStyle = 'rgba(248, 113, 113, 0.8)';
-      ctx.lineWidth = 12;
-      ctx.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
+  function toggleOwnerMode() {
+    ownerMode = !ownerMode;
+    saveOwnerMode();
+    const previousCarId = state.carId;
+    populateCarOptions();
+    if (!logic.isCarUnlocked(previousCarId, ownerMode)) {
+      state = logic.createState(logic.CARS[0].id);
+      if (started) startGame();
     }
-    drawOverlay();
+    updateUI();
   }
 
   function updateUI() {
@@ -235,8 +180,21 @@
     ui.checkpoints.textContent = state.checkpoints;
     ui.start.textContent = started ? 'Restart' : 'Start engine';
     ui.transmission.textContent = `Transmission: ${state.automatic ? 'Auto' : 'Manual'}`;
+    ui.camera.textContent = `Camera: ${CAMERA_MODES[cameraMode]}`;
     ui.mute.textContent = `Sound: ${muted ? 'Off' : 'On'}`;
     ui.mute.setAttribute('aria-pressed', String(muted));
+    ui.owner.textContent = `Owner unlock: ${ownerMode ? 'On' : 'Off'}`;
+    ui.owner.setAttribute('aria-pressed', String(ownerMode));
+    ui.carSelect.value = state.carId;
+    ui.gameShell.classList.toggle('off-road', started && state.offRoad && !state.gameOver);
+    ui.overlay.classList.toggle('hidden', started && !state.gameOver);
+    if (!started) {
+      ui.overlayTitle.textContent = 'ENGINE SOUND GAME';
+      ui.overlaySubtitle.textContent = 'Press Start engine or Enter to drive';
+    } else if (state.gameOver) {
+      ui.overlayTitle.textContent = 'TIME UP';
+      ui.overlaySubtitle.textContent = 'Press Enter or Restart to try again';
+    }
     let message = state.message;
     if (!started) message = 'Press Start engine or Enter to drive';
     else if (state.gameOver) message = 'Time up! Press Enter or Restart to try again';
@@ -250,7 +208,7 @@
     lastTime = now;
     if (started && !state.gameOver) logic.updateState(state, input, dt);
     updateAudio();
-    draw();
+    renderer.render(state, input, cameraMode, now);
     updateUI();
     requestAnimationFrame(frame);
   }
@@ -277,6 +235,7 @@
       startGame();
       event.preventDefault();
     }
+    if (event.code === 'KeyC' && !event.repeat) cycleCamera();
     if (event.code === 'KeyX' && !event.repeat) {
       logic.toggleTransmission(state);
       ensureAudio();
@@ -331,7 +290,18 @@
     logic.toggleTransmission(state);
     ensureAudio();
   });
+  ui.camera.addEventListener('click', cycleCamera);
   ui.mute.addEventListener('click', toggleMute);
+  ui.owner.addEventListener('click', toggleOwnerMode);
+  ui.carSelect.addEventListener('change', () => {
+    if (started) startGame();
+    else {
+      state = logic.createState(ui.carSelect.value);
+      updateUI();
+    }
+  });
 
+  populateCarOptions();
+  state = logic.createState(ui.carSelect.value);
   requestAnimationFrame(frame);
 })();
