@@ -372,6 +372,21 @@ kbd {
   background: #0f172a;
 }
 
+#reset-game {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #f87171;
+  border-radius: 12px;
+  background: #7f1d1d;
+  color: #fecaca;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+#reset-game:hover {
+  background: #991b1b;
+}
+
 .controls-bar label,
 .settings-bar label {
   color: #94a3b8;

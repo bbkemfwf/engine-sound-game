@@ -52,6 +52,7 @@
     jet: document.getElementById('jet'),
     weatherSelect: document.getElementById('weather-select'),
     timeSelect: document.getElementById('time-select'),
+    resetGame: document.getElementById('reset-game'),
     paint: document.getElementById('paint'),
     finish: document.getElementById('finish'),
     rims: document.getElementById('rims'),
@@ -356,6 +357,38 @@
     document.body.classList.remove('menu-open');
     ui.modeSelect.value = 'free-roam';
     startGame();
+  }
+
+  function resetGame() {
+    if (!window.confirm('Reset all saved progress? This cannot be undone.')) return;
+    try {
+      window.localStorage.removeItem('engine-profile');
+      window.localStorage.removeItem('engine-owner-mode');
+    } catch (error) {
+      customizationMessage = 'Could not reset saved data';
+      updateUI();
+      return;
+    }
+    profile = logic.createProfile();
+    ownerMode = false;
+    weather = 'clear';
+    timeOfDay = 'day';
+    cameraMode = 0;
+    photoMode = false;
+    photoZoom = 1;
+    photoFov = 60;
+    photoOrbit = 0;
+    muted = false;
+    state = createGameState(logic.CARS[0].id, 'free-roam');
+    started = false;
+    customizationMessage = 'Game reset. Fresh start!';
+    populateCarOptions();
+    syncCustomizationUI();
+    startFromMenu();
+    state.message = 'Game reset. Fresh start!';
+    state.messageTime = 4;
+    updateUI();
+    renderCareerPanels();
   }
 
   function startGame() {
@@ -810,6 +843,7 @@
     timeOfDay = ui.timeSelect.value;
     updateUI();
   });
+  ui.resetGame.addEventListener('click', resetGame);
   ui.paint.addEventListener('input', (event) => updateCustomization('paint', event.target.value));
   ui.finish.addEventListener('change', (event) => updateCustomization('finish', event.target.value));
   ui.rims.addEventListener('change', (event) => updateCustomization('rims', event.target.value));

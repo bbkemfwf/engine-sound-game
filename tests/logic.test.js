@@ -235,6 +235,25 @@ test('repairs use current damage and clear the saved value', () => {
   assert.equal(profile.damage.comet, 0);
 });
 
+test('a fresh profile resets progression, unlocks, and saved city data', () => {
+  const profile = logic.createProfile();
+  profile.money = 99999;
+  profile.xp = 5000;
+  profile.points = 5000;
+  profile.jetUnlocked = true;
+  profile.ownedVehicles.push(logic.CARS[1].id);
+  profile.discovered.push('location-1');
+  profile.cityPosition = { x: 5000, z: 5000, heading: 1 };
+  const fresh = logic.createProfile();
+  assert.equal(fresh.money, 500);
+  assert.equal(fresh.xp, 0);
+  assert.equal(fresh.points, 0);
+  assert.equal(fresh.jetUnlocked, false);
+  assert.deepEqual(fresh.ownedVehicles, [logic.CARS[0].id]);
+  assert.deepEqual(fresh.discovered, []);
+  assert.equal(fresh.cityPosition, undefined);
+});
+
 test('drag races finish and record career statistics', () => {
   const state = logic.createState('comet', 'drag-race');
   state.progress = 999;
