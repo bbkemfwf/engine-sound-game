@@ -10,16 +10,16 @@
   const ROAD_HALF_WIDTH = 9;
   const CHECKPOINT_INTERVAL = 500;
   const CARS = [
-    { id: 'comet', name: 'Comet GT', color: [0.95, 0.35, 0.08], maxSpeed: 82, acceleration: 11, handling: 1, length: 4.4, width: 2, spoiler: false },
-    { id: 'nightfox', name: 'Nightfox', color: [0.45, 0.2, 0.85], maxSpeed: 78, acceleration: 10.5, handling: 1.05, length: 4.2, width: 1.9, spoiler: true },
-    { id: 'blue-comet', name: 'Blue Comet', color: [0.1, 0.45, 0.95], maxSpeed: 85, acceleration: 10, handling: 0.95, length: 4.6, width: 2.05, spoiler: false },
-    { id: 'green-machine', name: 'Green Machine', color: [0.1, 0.75, 0.35], maxSpeed: 74, acceleration: 12, handling: 1.1, length: 4.1, width: 1.95, spoiler: false },
-    { id: 'silver-arrow', name: 'Silver Arrow', color: [0.75, 0.8, 0.85], maxSpeed: 88, acceleration: 9.5, handling: 0.9, length: 4.7, width: 2.1, spoiler: true },
-    { id: 'red-rocket', name: 'Red Rocket', color: [0.9, 0.08, 0.12], maxSpeed: 80, acceleration: 11.5, handling: 1, length: 4.3, width: 2, spoiler: false },
-    { id: 'sunburst', name: 'Sunburst', color: [0.95, 0.75, 0.05], maxSpeed: 76, acceleration: 11, handling: 1.08, length: 4.2, width: 1.95, spoiler: false },
-    { id: 'cyan-blade', name: 'Cyan Blade', color: [0.05, 0.8, 0.85], maxSpeed: 84, acceleration: 10.2, handling: 0.98, length: 4.5, width: 2, spoiler: true },
-    { id: 'pink-pulse', name: 'Pink Pulse', color: [0.95, 0.25, 0.6], maxSpeed: 72, acceleration: 12.5, handling: 1.12, length: 4, width: 1.9, spoiler: false },
-    { id: 'obsidian', name: 'Obsidian', color: [0.12, 0.14, 0.18], maxSpeed: 90, acceleration: 9, handling: 0.88, length: 4.8, width: 2.15, spoiler: true }
+    { id: 'comet', name: 'Comet GT', color: [0.95, 0.35, 0.08], maxSpeed: 100, acceleration: 15, handling: 1, length: 4.4, width: 2, spoiler: false },
+    { id: 'nightfox', name: 'Nightfox', color: [0.45, 0.2, 0.85], maxSpeed: 96, acceleration: 14.5, handling: 1.05, length: 4.2, width: 1.9, spoiler: true },
+    { id: 'blue-comet', name: 'Blue Comet', color: [0.1, 0.45, 0.95], maxSpeed: 105, acceleration: 14, handling: 0.95, length: 4.6, width: 2.05, spoiler: false },
+    { id: 'green-machine', name: 'Green Machine', color: [0.1, 0.75, 0.35], maxSpeed: 92, acceleration: 16, handling: 1.1, length: 4.1, width: 1.95, spoiler: false },
+    { id: 'silver-arrow', name: 'Silver Arrow', color: [0.75, 0.8, 0.85], maxSpeed: 110, acceleration: 13, handling: 0.9, length: 4.7, width: 2.1, spoiler: true },
+    { id: 'red-rocket', name: 'Red Rocket', color: [0.9, 0.08, 0.12], maxSpeed: 98, acceleration: 15.5, handling: 1, length: 4.3, width: 2, spoiler: false },
+    { id: 'sunburst', name: 'Sunburst', color: [0.95, 0.75, 0.05], maxSpeed: 94, acceleration: 15, handling: 1.08, length: 4.2, width: 1.95, spoiler: false },
+    { id: 'cyan-blade', name: 'Cyan Blade', color: [0.05, 0.8, 0.85], maxSpeed: 108, acceleration: 14.2, handling: 0.98, length: 4.5, width: 2, spoiler: true },
+    { id: 'pink-pulse', name: 'Pink Pulse', color: [0.95, 0.25, 0.6], maxSpeed: 90, acceleration: 17, handling: 1.12, length: 4, width: 1.9, spoiler: false },
+    { id: 'fighter-jet', name: 'Fighter Jet', type: 'jet', cost: 1000, color: [0.3, 0.33, 0.38], maxSpeed: 160, acceleration: 24, handling: 0.85, length: 6.5, width: 2, spoiler: false }
   ];
 
   function clamp(value, min, max) {
@@ -30,8 +30,27 @@
     return CARS.find((car) => car.id === carId) || CARS[0];
   }
 
-  function isCarUnlocked(carId, ownerMode) {
-    return Boolean(ownerMode) || carId === CARS[0].id;
+  function createProfile() {
+    return { points: 0, jetUnlocked: false };
+  }
+
+  function awardCheckpointPoints(profile, count = 1) {
+    profile.points += count * 100;
+    return profile;
+  }
+
+  function purchaseJet(profile) {
+    const jet = CARS.find((car) => car.type === 'jet');
+    if (!jet || profile.jetUnlocked || profile.points < jet.cost) return false;
+    profile.points -= jet.cost;
+    profile.jetUnlocked = true;
+    return true;
+  }
+
+  function isCarUnlocked(carId, ownerMode, profile = {}) {
+    if (ownerMode || carId === CARS[0].id) return true;
+    if (carId === 'fighter-jet') return Boolean(profile.jetUnlocked);
+    return false;
   }
 
   function curveAt(distance) {
@@ -97,19 +116,19 @@
     const throttle = input.throttle ? 1 : 0;
     const brake = input.brake ? 1 : 0;
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    let acceleration = -0.4 - state.speed * 0.025;
+    let acceleration = -0.25 - state.speed * 0.015;
     if (throttle) acceleration += car.acceleration * (1 - state.speed / car.maxSpeed);
-    if (brake) acceleration -= state.speed > 0 ? 20 : 3;
+    if (brake) acceleration -= state.speed > 0 ? 24 : 3;
     state.speed = clamp(state.speed + acceleration * step, 0, car.maxSpeed);
     state.progress += state.speed * step;
-    const curveForce = (curveAt(state.progress + 4) - curveAt(state.progress)) * state.speed * step * 0.12;
-    state.lateralVelocity += steer * (3.5 + state.speed * 0.09) * car.handling * step;
+    const curveForce = (curveAt(state.progress + 4) - curveAt(state.progress)) * state.speed * step * 0.1;
+    state.lateralVelocity += steer * (3 + state.speed * 0.07) * car.handling * step / (1 + state.speed * 0.01);
     state.lateralVelocity -= curveForce;
     state.lateralVelocity *= Math.pow(0.12, step);
     state.lateral += state.lateralVelocity * step;
     state.offRoad = Math.abs(state.lateral) > ROAD_HALF_WIDTH;
     if (state.offRoad) {
-      state.speed = Math.max(0, state.speed - 9 * step);
+      state.speed = Math.max(0, state.speed - 12 * step);
       state.timeLeft -= step * 0.8;
     }
     state.timeLeft -= step;
@@ -117,7 +136,7 @@
       state.checkpoints += 1;
       state.nextCheckpoint += CHECKPOINT_INTERVAL;
       state.timeLeft += 15;
-      state.message = `Checkpoint ${state.checkpoints}! +15 seconds`;
+      state.message = `Checkpoint ${state.checkpoints}! +15 seconds +100 pts`;
       state.messageTime = 2.5;
     }
     if (state.automatic) {
@@ -140,6 +159,9 @@
     CARS,
     clamp,
     getCar,
+    createProfile,
+    awardCheckpointPoints,
+    purchaseJet,
     isCarUnlocked,
     curveAt,
     automaticGear,

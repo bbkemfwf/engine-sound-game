@@ -14,7 +14,7 @@ Then visit `http://localhost:8000`. Press **Start engine** or **Enter** to begin
 
 ## Cars and owner mode
 
-The garage contains 10 cars with different colors, top speeds, acceleration, and handling. The first car is available by default. Use **Owner unlock** to unlock all 10 cars on this device; the setting is stored locally in your browser and is not GitHub authentication.
+The garage contains 9 cars and a fighter jet with distinct top speeds, acceleration, and handling. The first car is available by default. Each checkpoint awards 100 points; the fighter jet costs 1,000 points and stays unlocked in your browser profile. Use **Owner unlock** to unlock everything on this device; the setting is stored locally and is not GitHub authentication.
 
 ## Controls
 
@@ -27,7 +27,7 @@ The garage contains 10 cars with different colors, top speeds, acceleration, and
 - **M:** mute or unmute
 - **Enter:** start or restart
 
-Touch controls appear on touch devices and small screens. Checkpoints add 15 seconds; leaving the road slows the car and drains time faster.
+Touch controls appear on touch devices and small screens. Checkpoints add 15 seconds and 100 points; leaving the road slows the car and drains time faster.
 
 ## Tests
 
