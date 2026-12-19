@@ -65,13 +65,14 @@ test('time running out ends the game', () => {
   assert.equal(state.timeLeft, 0);
 });
 
-test('the garage contains 10 cars', () => {
-  assert.equal(logic.CARS.length, 10);
-  assert.equal(new Set(logic.CARS.map((car) => car.id)).size, 10);
+test('the garage contains at least 50 distinct vehicles', () => {
+  assert.ok(logic.CARS.length >= 50);
+  assert.equal(new Set(logic.CARS.map((car) => car.id)).size, logic.CARS.length);
+  assert.equal(new Set(logic.CARS.map((car) => JSON.stringify(car.model))).size, logic.CARS.length);
 });
 
 test('owner mode unlocks every car', () => {
-  const lockedCar = logic.CARS[9].id;
+  const lockedCar = logic.CARS[1].id;
   assert.equal(logic.isCarUnlocked(lockedCar, false), false);
   assert.equal(logic.isCarUnlocked(lockedCar, true), true);
   assert.equal(logic.isCarUnlocked(logic.CARS[0].id, false), true);
@@ -79,17 +80,17 @@ test('owner mode unlocks every car', () => {
 
 test('selected cars use their own performance stats', () => {
   const first = logic.createState(logic.CARS[0].id);
-  const last = logic.createState(logic.CARS[9].id);
+  const last = logic.createState(logic.CARS[logic.CARS.length - 1].id);
   for (let frame = 0; frame < 60; frame += 1) {
     logic.updateState(first, { throttle: true }, 1 / 60);
     logic.updateState(last, { throttle: true }, 1 / 60);
   }
   assert.notEqual(first.speed, last.speed);
-  assert.equal(last.carId, logic.CARS[9].id);
+  assert.equal(last.carId, logic.CARS[logic.CARS.length - 1].id);
 });
 
 test('the last vehicle is a fighter jet costing 1000 points', () => {
-  const jet = logic.CARS[9];
+  const jet = logic.CARS[logic.CARS.length - 1];
   assert.equal(jet.type, 'jet');
   assert.equal(jet.cost, 1000);
 });
@@ -149,4 +150,21 @@ test('speed challenge finishes at the target speed', () => {
   logic.updateState(state, {}, 0.016);
   assert.equal(state.gameOver, true);
   assert.equal(state.reward, 400);
+});
+
+test('the collection includes every vehicle class', () => {
+  const classes = new Set(logic.CARS.map((car) => car.class));
+  ['hypercar', 'supercar', 'jdm', 'muscle', 'luxury', 'hot-hatch', 'suv'].forEach((className) => {
+    assert.ok(classes.has(className), `Missing class ${className}`);
+  });
+});
+
+test('money purchases unlock regular vehicles', () => {
+  const profile = logic.createProfile();
+  profile.money = 100000;
+  const car = logic.CARS.find((vehicle) => vehicle.class === 'supercar' && vehicle.price > 0);
+  assert.equal(logic.purchaseVehicle(profile, car.id), true);
+  assert.equal(profile.money, 100000 - car.price);
+  assert.ok(profile.ownedVehicles.includes(car.id));
+  assert.equal(logic.isCarUnlocked(car.id, false, profile), true);
 });

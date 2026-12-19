@@ -24,7 +24,7 @@ Checkpoints award 100 points and can extend time in timed modes. Rain reduces gr
 
 ## Garage and progression
 
-The garage contains 9 cars and a fighter jet with distinct performance characteristics. Cosmetic options for paint, finish, rims, body kit, and spoiler are free and visibly change the vehicle. Engine, brake, suspension, and tyre upgrades cost money and improve performance.
+The garage contains 94 vehicles across hypercars, supercars, JDM, muscle, luxury, hot-hatch, and SUV classes, plus the fighter jet. Each entry has a distinct procedural body plan, performance stats, price, and engine sound profile. The data-driven `vehicles.js` architecture supports expansion beyond 100 vehicles. Cosmetic options for paint, finish, rims, body kit, and spoiler are free and visibly change the vehicle. Engine, brake, suspension, and tyre upgrades cost money and improve performance. Regular vehicles can be purchased with race money; the fighter jet costs 1,000 checkpoint points.
 
 Races award money and XP. Money, XP, driver level, points, unlocks, and customization are saved in your browser profile. The fighter jet costs 1,000 checkpoint points. **Owner unlock** remains a local cheat that unlocks everything on this device and is not GitHub authentication.
 

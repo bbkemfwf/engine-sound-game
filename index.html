@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ultimate Racing</title>
-    <link rel="stylesheet" href="styles.css?v=6">
+    <link rel="stylesheet" href="styles.css?v=7">
   </head>
   <body>
     <main class="app">
       <header class="hero">
-        <p class="eyebrow">Arcade audio driving · Build 6</p>
+        <p class="eyebrow">Arcade audio driving · Build 7</p>
         <h1>Ultimate Racing</h1>
         <p>Customize your vehicle, master the drift, and chase checkpoints in 3D.</p>
       </header>
@@ -83,6 +83,7 @@
           <label for="car-select">Car</label>
           <select id="car-select" aria-label="Select car"></select>
           <button id="owner" type="button" aria-pressed="false">Owner unlock: Off</button>
+          <button id="buy-car" type="button">Buy Car</button>
           <button id="jet" type="button">Unlock Jet: 0/1000 pts</button>
         </div>
         <div class="settings-bar">
@@ -162,9 +163,10 @@
         <p>Checkpoints award 100 points. The fighter jet costs 1,000 points. Rain reduces grip. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
-    <script src="logic.js?v=6"></script>
-    <script src="renderer.js?v=6"></script>
-    <script src="software-renderer.js?v=6"></script>
-    <script src="game.js?v=6"></script>
+    <script src="vehicles.js?v=7"></script>
+    <script src="logic.js?v=7"></script>
+    <script src="renderer.js?v=7"></script>
+    <script src="software-renderer.js?v=7"></script>
+    <script src="game.js?v=7"></script>
   </body>
 </html>

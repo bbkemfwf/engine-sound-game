@@ -1,27 +1,19 @@
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   } else {
     root.EngineLogic = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   const GEAR_MAX_SPEEDS = [0, 12, 22, 34, 48, 64, 82];
   const ROAD_HALF_WIDTH = 9;
   const CHECKPOINT_INTERVAL = 500;
   const MODES = ['free-roam', 'time-trial', 'drift-challenge', 'speed-challenge', 'checkpoint-race'];
-  const CARS = [
-    { id: 'comet', name: 'Comet GT', color: [0.95, 0.35, 0.08], maxSpeed: 100, acceleration: 15, handling: 1, length: 4.4, width: 2, spoiler: false, brake: 24, weight: 1250, grip: 1, drift: 0.45 },
-    { id: 'nightfox', name: 'Nightfox', color: [0.45, 0.2, 0.85], maxSpeed: 96, acceleration: 14.5, handling: 1.05, length: 4.2, width: 1.9, spoiler: true, brake: 23, weight: 1150, grip: 1.05, drift: 0.55 },
-    { id: 'blue-comet', name: 'Blue Comet', color: [0.1, 0.45, 0.95], maxSpeed: 105, acceleration: 14, handling: 0.95, length: 4.6, width: 2.05, spoiler: false, brake: 25, weight: 1350, grip: 0.95, drift: 0.4 },
-    { id: 'green-machine', name: 'Green Machine', color: [0.1, 0.75, 0.35], maxSpeed: 92, acceleration: 16, handling: 1.1, length: 4.1, width: 1.95, spoiler: false, brake: 22, weight: 1100, grip: 1.1, drift: 0.65 },
-    { id: 'silver-arrow', name: 'Silver Arrow', color: [0.75, 0.8, 0.85], maxSpeed: 110, acceleration: 13, handling: 0.9, length: 4.7, width: 2.1, spoiler: true, brake: 26, weight: 1400, grip: 0.9, drift: 0.35 },
-    { id: 'red-rocket', name: 'Red Rocket', color: [0.9, 0.08, 0.12], maxSpeed: 98, acceleration: 15.5, handling: 1, length: 4.3, width: 2, spoiler: false, brake: 24, weight: 1300, grip: 1, drift: 0.5 },
-    { id: 'sunburst', name: 'Sunburst', color: [0.95, 0.75, 0.05], maxSpeed: 94, acceleration: 15, handling: 1.08, length: 4.2, width: 1.95, spoiler: false, brake: 23, weight: 1200, grip: 1.08, drift: 0.6 },
-    { id: 'cyan-blade', name: 'Cyan Blade', color: [0.05, 0.8, 0.85], maxSpeed: 108, acceleration: 14.2, handling: 0.98, length: 4.5, width: 2, spoiler: true, brake: 25, weight: 1220, grip: 0.98, drift: 0.5 },
-    { id: 'pink-pulse', name: 'Pink Pulse', color: [0.95, 0.25, 0.6], maxSpeed: 90, acceleration: 17, handling: 1.12, length: 4, width: 1.9, spoiler: false, brake: 22, weight: 1050, grip: 1.12, drift: 0.7 },
-    { id: 'fighter-jet', name: 'Fighter Jet', type: 'jet', cost: 1000, color: [0.3, 0.33, 0.38], maxSpeed: 160, acceleration: 24, handling: 0.85, length: 6.5, width: 2, spoiler: false, brake: 28, weight: 900, grip: 0.85, drift: 0.3 }
-  ];
+  const VehicleData = root.VehicleData || (typeof require === 'function' ? require('./vehicles.js') : null);
+  if (!VehicleData) throw new Error('Vehicle data failed to load');
+  const CARS = VehicleData.VEHICLES;
+  const SOUND_PROFILES = VehicleData.SOUND_PROFILES;
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -52,6 +44,8 @@
       money: 500,
       xp: 0,
       level: 1,
+      ownedVehicles: [CARS[0].id],
+      carPaints: { [CARS[0].id]: '#f97316' },
       customization: createCustomization()
     };
   }
@@ -62,6 +56,10 @@
     if (!match) return fallback;
     const value = parseInt(match[1], 16);
     return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+  }
+
+  function rgbToHex(color) {
+    return `#${color.map((channel) => Math.round(clamp(channel, 0, 1) * 255).toString(16).padStart(2, '0')).join('')}`;
   }
 
   function customizationStats(car, customization = createCustomization()) {
@@ -113,8 +111,20 @@
 
   function isCarUnlocked(carId, ownerMode, profile = {}) {
     if (ownerMode || carId === CARS[0].id) return true;
-    if (carId === 'fighter-jet') return Boolean(profile.jetUnlocked);
-    return false;
+    const owned = Array.isArray(profile.ownedVehicles) ? profile.ownedVehicles : [];
+    if (carId === 'fighter-jet') return Boolean(profile.jetUnlocked) || owned.includes(carId);
+    return owned.includes(carId);
+  }
+
+  function purchaseVehicle(profile, carId) {
+    const car = getCar(carId);
+    if (car.id === CARS[0].id || isCarUnlocked(carId, false, profile)) return false;
+    if (car.type === 'jet') return purchaseJet(profile);
+    if (!Array.isArray(profile.ownedVehicles)) profile.ownedVehicles = [];
+    if (profile.money < car.price) return false;
+    profile.money -= car.price;
+    profile.ownedVehicles.push(car.id);
+    return true;
   }
 
   function curveAt(distance) {
@@ -273,16 +283,19 @@
     CHECKPOINT_INTERVAL,
     MODES,
     CARS,
+    SOUND_PROFILES,
     clamp,
     getCar,
     createCustomization,
     createProfile,
     hexToRgb,
+    rgbToHex,
     customizationStats,
     purchaseUpgrade,
     claimReward,
     awardCheckpointPoints,
     purchaseJet,
+    purchaseVehicle,
     isCarUnlocked,
     curveAt,
     automaticGear,

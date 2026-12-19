@@ -13,6 +13,8 @@
 Implemented in this branch:
 
 - Handbrake drifting, drift scoring, speed-sensitive steering, collisions, and damage.
+- A 94-vehicle collection with distinct procedural body plans, classes, prices, performance stats, and sound profiles.
+- Money-based vehicle purchases and the existing 1,000-point fighter jet unlock.
 - Paint, finish, rim, body-kit, and spoiler customization with visible model changes.
 - Paid engine, brake, suspension, and tyre upgrades with performance effects.
 - Persistent money, XP, driver level, points, unlocks, and customization.
@@ -24,6 +26,7 @@ Implemented in this branch:
 ## Phase 2 — Environment and renderer expansion
 
 - Share geometry and matrix utilities between renderers to reduce duplication.
+- Replace procedural body plans with hand-crafted high-detail models for featured vehicles.
 - Add connected open-world districts, traffic, AI opponents, and a minimap.
 - Add advanced reflections, dynamic shadows, particles, and level-of-detail rendering.
 - Add controller support and additional accessibility settings.

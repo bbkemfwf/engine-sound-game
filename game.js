@@ -25,6 +25,7 @@
     mute: document.getElementById('mute'),
     carSelect: document.getElementById('car-select'),
     owner: document.getElementById('owner'),
+    buyCar: document.getElementById('buy-car'),
     jet: document.getElementById('jet'),
     weatherSelect: document.getElementById('weather-select'),
     timeSelect: document.getElementById('time-select'),
@@ -103,6 +104,8 @@
         money: Number.isFinite(saved.money) ? Math.max(0, saved.money) : base.money,
         xp: Number.isFinite(saved.xp) ? Math.max(0, saved.xp) : base.xp,
         level: Number.isFinite(saved.level) ? Math.max(1, saved.level) : base.level,
+        ownedVehicles: Array.isArray(saved.ownedVehicles) ? Array.from(new Set([base.ownedVehicles[0], ...saved.ownedVehicles])) : base.ownedVehicles,
+        carPaints: { ...base.carPaints, ...(saved.carPaints || {}) },
         customization: { ...base.customization, ...(saved.customization || {}) }
       };
     } catch (error) {
@@ -135,7 +138,7 @@
       const option = document.createElement('option');
       const locked = !logic.isCarUnlocked(car.id, ownerMode, profile);
       option.value = car.id;
-      option.textContent = `${car.name}${locked ? ' (locked)' : ''}`;
+      option.textContent = locked ? `${car.name} — ${car.type === 'jet' ? `${car.cost} pts` : `$${car.price}`}` : car.name;
       option.disabled = locked;
       ui.carSelect.appendChild(option);
     });
@@ -143,15 +146,34 @@
   }
 
   function syncCustomizationUI() {
-    ui.paint.value = profile.customization.paint;
+    ui.paint.value = getCarPaint(logic.getCar(state.carId));
     ui.finish.value = profile.customization.finish;
     ui.rims.value = profile.customization.rims;
     ui.bodyKit.value = profile.customization.bodyKit;
     ui.spoiler.checked = Boolean(profile.customization.spoiler);
   }
 
+  function getCarPaint(car) {
+    return profile.carPaints[car.id] || logic.rgbToHex(car.color);
+  }
+
+  function prepareCarSelection(carId) {
+    const car = logic.getCar(carId);
+    if (car.id !== state.carId) profile.customization.paint = getCarPaint(car);
+    return car.id;
+  }
+
+  function selectCar(carId) {
+    const selectedId = prepareCarSelection(carId);
+    state = logic.createState(selectedId, state.mode, profile.customization);
+    saveProfile();
+    syncCustomizationUI();
+    updateUI();
+  }
+
   function updateCustomization(key, value) {
     profile.customization[key] = value;
+    if (key === 'paint') profile.carPaints[state.carId] = value;
     state.customization = profile.customization;
     customizationMessage = 'Customization saved';
     saveProfile();
@@ -246,15 +268,15 @@
     if (!audio) return;
     const now = audio.context.currentTime;
     const car = logic.getCar(state.carId);
-    const character = car.type === 'jet' ? 1.5 : car.weight < 1150 ? 1.2 : 1;
-    const firingFrequency = Math.max(20, (state.rpm / 30) * character);
+    const sound = logic.SOUND_PROFILES[car.sound] || { frequency: 1, filter: 1 };
+    const firingFrequency = Math.max(20, (state.rpm / 30) * sound.frequency);
     const rpmRatio = logic.clamp(state.rpm / 7500, 0, 1);
     const audible = started && !state.gameOver;
     const volume = audible ? 0.035 + (input.throttle ? 0.06 : 0.025) + rpmRatio * 0.05 : 0;
     audio.saw.frequency.setTargetAtTime(firingFrequency, now, 0.03);
     audio.square.frequency.setTargetAtTime(firingFrequency * 0.5, now, 0.03);
     audio.sub.frequency.setTargetAtTime(firingFrequency * 0.25, now, 0.03);
-    audio.filter.frequency.setTargetAtTime(500 + state.rpm * 0.35 + (input.throttle ? 800 : 0), now, 0.05);
+    audio.filter.frequency.setTargetAtTime((500 + state.rpm * 0.35 + (input.throttle ? 800 : 0)) * sound.filter, now, 0.05);
     audio.engineGain.gain.setTargetAtTime(volume, now, 0.05);
     audio.master.gain.setTargetAtTime(muted ? 0 : 0.7, now, 0.05);
     audio.tyre.frequency.setTargetAtTime(900 + state.speed * 25, now, 0.05);
@@ -268,7 +290,9 @@
 
   function startGame() {
     ensureAudio();
-    state = logic.createState(ui.carSelect.value || logic.CARS[0].id, ui.modeSelect.value, profile.customization);
+    const selectedId = prepareCarSelection(ui.carSelect.value || logic.CARS[0].id);
+    state = logic.createState(selectedId, ui.modeSelect.value, profile.customization);
+    saveProfile();
     state.weather = weather;
     state.timeOfDay = timeOfDay;
     started = true;
@@ -311,8 +335,24 @@
     populateCarOptions();
     ui.carSelect.value = jet.id;
     if (started) startGame();
-    else {
-      state = logic.createState(jet.id, state.mode, profile.customization);
+    else selectCar(jet.id);
+  }
+
+  function buyCar() {
+    const car = logic.getCar(ui.carSelect.value);
+    if (ownerMode || logic.isCarUnlocked(car.id, false, profile)) {
+      customizationMessage = 'Vehicle already unlocked';
+      updateUI();
+      return;
+    }
+    if (logic.purchaseVehicle(profile, car.id)) {
+      saveProfile();
+      populateCarOptions();
+      customizationMessage = `${car.name} purchased`;
+      if (started) startGame();
+      else selectCar(car.id);
+    } else {
+      customizationMessage = car.type === 'jet' ? 'Need 1,000 checkpoint points' : `Need $${Math.max(0, car.price - profile.money)} more`;
       updateUI();
     }
   }
@@ -357,6 +397,10 @@
     const jetUnlocked = ownerMode || profile.jetUnlocked;
     ui.jet.textContent = jetUnlocked ? 'Fighter Jet: Unlocked' : `Unlock Jet: ${profile.points}/${jet.cost} pts`;
     ui.jet.disabled = jetUnlocked || profile.points < jet.cost;
+    const selectedCar = logic.getCar(state.carId);
+    const selectedLocked = !ownerMode && !logic.isCarUnlocked(selectedCar.id, false, profile);
+    ui.buyCar.textContent = selectedLocked ? `Buy ${selectedCar.name}: ${selectedCar.type === 'jet' ? `${selectedCar.cost} pts` : `$${selectedCar.price}`}` : 'Owned';
+    ui.buyCar.disabled = !selectedLocked;
     ui.carSelect.value = state.carId;
     ui.customizationStatus.textContent = customizationMessage;
     updateUpgradeButtons();
@@ -507,6 +551,7 @@
   ui.camera.addEventListener('click', cycleCamera);
   ui.mute.addEventListener('click', toggleMute);
   ui.owner.addEventListener('click', toggleOwnerMode);
+  ui.buyCar.addEventListener('click', buyCar);
   ui.jet.addEventListener('click', purchaseJet);
   ui.weatherSelect.addEventListener('change', () => {
     weather = ui.weatherSelect.value;
@@ -527,15 +572,13 @@
   ui.upgradeTyres.addEventListener('click', () => buyUpgrade('tyres'));
   ui.carSelect.addEventListener('change', () => {
     if (started) startGame();
-    else {
-      state = logic.createState(ui.carSelect.value, state.mode, profile.customization);
-      updateUI();
-    }
+    else selectCar(ui.carSelect.value);
   });
 
   populateCarOptions();
+  const initialId = prepareCarSelection(ui.carSelect.value || logic.CARS[0].id);
+  state = logic.createState(initialId, ui.modeSelect.value, profile.customization);
   syncCustomizationUI();
-  state = logic.createState(ui.carSelect.value || logic.CARS[0].id, ui.modeSelect.value, profile.customization);
   updateUI();
   requestAnimationFrame(frame);
 })();
