@@ -4,12 +4,23 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ultimate Racing</title>
-    <link rel="stylesheet" href="styles.css?v=8">
+    <link rel="stylesheet" href="styles.css?v=9">
   </head>
-  <body>
+  <body class="menu-open">
     <main class="app">
+      <nav id="main-menu" class="main-menu" aria-label="Main menu">
+        <p class="eyebrow">Ultimate Racing · Build 9</p>
+        <h1>Ultimate Racing</h1>
+        <p>Explore the city, customize your collection, and track your career.</p>
+        <div class="menu-actions">
+          <button id="menu-play" class="primary" type="button">Play Free Roam</button>
+          <button id="menu-garage" type="button">Garage</button>
+          <button id="menu-career" type="button">Career</button>
+          <button id="menu-settings" type="button">Settings</button>
+        </div>
+      </nav>
       <header class="hero">
-        <p class="eyebrow">Arcade audio driving · Build 8</p>
+        <p class="eyebrow">Arcade audio driving · Build 9</p>
         <h1>Ultimate Racing</h1>
         <p>Customize your vehicle, master the drift, and chase checkpoints in 3D.</p>
       </header>
@@ -67,13 +78,14 @@
         <div id="message" class="message" role="status">Choose a mode and press Start</div>
         <div class="controls-bar">
           <button id="start" class="primary" type="button">Start engine</button>
+          <button id="menu-home" type="button">Main Menu</button>
           <label for="mode-select">Mode</label>
           <select id="mode-select" aria-label="Game mode">
-            <option value="free-roam">Free Roam</option>
+            <option value="free-roam" selected>Free Roam City</option>
             <option value="time-trial">Time Trial</option>
             <option value="drift-challenge">Drift Challenge</option>
             <option value="speed-challenge">Speed Challenge</option>
-            <option value="checkpoint-race" selected>Checkpoint Race</option>
+            <option value="checkpoint-race">Checkpoint Race</option>
             <option value="drag-race">Drag Race</option>
           </select>
           <button id="camera" type="button">Camera: Chase</button>
@@ -193,11 +205,11 @@
         <p>Checkpoints award 100 points. The fighter jet costs 1,000 points. Rain reduces grip. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
-    <script src="vehicles.js?v=8"></script>
-    <script src="career.js?v=8"></script>
-    <script src="logic.js?v=8"></script>
-    <script src="renderer.js?v=8"></script>
-    <script src="software-renderer.js?v=8"></script>
-    <script src="game.js?v=8"></script>
+    <script src="vehicles.js?v=9"></script>
+    <script src="career.js?v=9"></script>
+    <script src="logic.js?v=9"></script>
+    <script src="renderer.js?v=9"></script>
+    <script src="software-renderer.js?v=9"></script>
+    <script src="game.js?v=9"></script>
   </body>
 </html>

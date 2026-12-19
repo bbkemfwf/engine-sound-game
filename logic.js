@@ -227,7 +227,7 @@
     if (handbrake) acceleration -= state.speed * 0.35;
     state.speed = clamp(state.speed + acceleration * step, 0, car.maxSpeed);
     state.progress += state.speed * step;
-    const curveForce = (curveAt(state.progress + 4) - curveAt(state.progress)) * state.speed * step * 0.1;
+    const curveForce = state.mode === 'free-roam' ? 0 : (curveAt(state.progress + 4) - curveAt(state.progress)) * state.speed * step * 0.1;
     const grip = car.grip * (handbrake ? 0.25 : 1) * (state.offRoad ? 0.6 : 1) * (state.weather === 'rain' ? 0.8 : 1);
     state.lateralVelocity += steer * (3 + state.speed * 0.07) * car.handling * grip * step / (1 + state.speed * 0.01);
     state.lateralVelocity -= curveForce;
