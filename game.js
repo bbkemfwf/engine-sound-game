@@ -151,6 +151,8 @@
 
   function createGameState(carId, mode) {
     const nextState = logic.createState(carId, mode, profile.customization);
+    const savedDamage = profile.damage && profile.damage[carId];
+    nextState.damage = Number.isFinite(savedDamage) ? savedDamage : 0;
     if (mode === 'free-roam' && window.CityEngine) {
       window.CityEngine.createCityState(nextState, profile.cityPosition);
     }
@@ -358,6 +360,9 @@
 
   function startGame() {
     ensureAudio();
+    menuOpen = false;
+    photoMode = false;
+    document.body.classList.remove('menu-open');
     const selectedId = prepareCarSelection(ui.carSelect.value || logic.CARS[0].id);
     state = createGameState(selectedId, ui.modeSelect.value);
     saveProfile();
@@ -368,6 +373,7 @@
     lastTime = performance.now();
     resetInput();
     playTone(220, 0.1, 'square', 0.05);
+    updateUI();
   }
 
   function resetInput() {
@@ -539,6 +545,10 @@
     ui.level.textContent = profile.level;
     ui.drift.textContent = Math.round(state.driftScore);
     ui.damage.textContent = `${Math.round(state.damage)}%`;
+    const repairDamage = Math.max(state.damage || 0, profile.damage[state.carId] || 0);
+    const repairCost = Math.ceil(repairDamage * 10);
+    ui.repairCar.textContent = repairDamage > 0 ? `Repair Current Car: $${repairCost}` : 'Repair Current Car';
+    ui.repairCar.disabled = repairDamage <= 0;
     ui.start.textContent = started ? 'Restart' : 'Start engine';
     ui.modeSelect.value = state.mode;
     ui.transmission.textContent = `Transmission: ${state.automatic ? 'Auto' : 'Manual'}`;
@@ -776,13 +786,15 @@
     photoOrbit += 0.4;
   });
   ui.repairCar.addEventListener('click', () => {
-    const result = logic.repairVehicle(profile, state.carId);
+    const result = logic.repairVehicle(profile, state.carId, state.damage);
     if (result.success) {
       state.damage = 0;
       customizationMessage = `Repaired for $${result.cost}`;
     } else {
       customizationMessage = result.cost ? `Need $${result.cost} for repairs` : 'No damage to repair';
     }
+    state.message = customizationMessage;
+    state.messageTime = 3;
     saveProfile();
     updateUI();
   });

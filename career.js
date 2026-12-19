@@ -211,8 +211,10 @@
     return true;
   }
 
-  function repairVehicle(profile, carId) {
-    const damage = profile.damage[carId] || 0;
+  function repairVehicle(profile, carId, currentDamage) {
+    const savedDamage = profile.damage[carId] || 0;
+    const damage = Math.max(savedDamage, Number.isFinite(currentDamage) ? currentDamage : 0);
+    profile.damage[carId] = damage;
     const cost = Math.ceil(damage * 10);
     if (damage <= 0) return { success: false, cost: 0 };
     if (profile.money < cost) return { success: false, cost };

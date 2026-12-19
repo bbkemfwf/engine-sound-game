@@ -225,6 +225,16 @@ test('repairs cost money and clear vehicle damage', () => {
   assert.equal(profile.damage.comet, 0);
 });
 
+test('repairs use current damage and clear the saved value', () => {
+  const profile = logic.createProfile();
+  profile.money = 1000;
+  const result = logic.repairVehicle(profile, 'comet', 50);
+  assert.equal(result.success, true);
+  assert.equal(result.cost, 500);
+  assert.equal(profile.money, 500);
+  assert.equal(profile.damage.comet, 0);
+});
+
 test('drag races finish and record career statistics', () => {
   const state = logic.createState('comet', 'drag-race');
   state.progress = 999;
