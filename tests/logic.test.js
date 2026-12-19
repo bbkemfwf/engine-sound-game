@@ -87,3 +87,21 @@ test('selected cars use their own performance stats', () => {
   assert.notEqual(first.speed, last.speed);
   assert.equal(last.carId, logic.CARS[9].id);
 });
+
+test('the last vehicle is a fighter jet costing 1000 points', () => {
+  const jet = logic.CARS[9];
+  assert.equal(jet.type, 'jet');
+  assert.equal(jet.cost, 1000);
+});
+
+test('checkpoint points purchase and unlock the fighter jet', () => {
+  const profile = logic.createProfile();
+  logic.awardCheckpointPoints(profile, 9);
+  assert.equal(profile.points, 900);
+  assert.equal(logic.purchaseJet(profile), false);
+  logic.awardCheckpointPoints(profile, 1);
+  assert.equal(logic.purchaseJet(profile), true);
+  assert.equal(profile.points, 0);
+  assert.equal(profile.jetUnlocked, true);
+  assert.equal(logic.isCarUnlocked('fighter-jet', false, profile), true);
+});

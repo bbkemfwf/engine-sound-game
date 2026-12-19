@@ -300,6 +300,18 @@
       const body = car.color;
       const dark = [0.03, 0.035, 0.05];
       const glass = [0.04, 0.12, 0.2];
+      if (car.type === 'jet') {
+        addBox(data, [0, 0.04, 0], [width * 2.8, 0.05, length * 1.1], [0.01, 0.015, 0.02]);
+        addBox(data, [0, 0.8, 0], [0.8, 0.6, length], body);
+        addBox(data, [0, 0.8, length * 0.45], [0.5, 0.4, length * 0.25], body);
+        addBox(data, [0, 0.75, 0], [width * 3, 0.12, length * 0.22], body);
+        addBox(data, [0, 0.9, -length * 0.35], [width * 1.4, 0.12, length * 0.12], body);
+        addBox(data, [0, 1.2, length * 0.12], [0.6, 0.35, length * 0.18], glass);
+        addBox(data, [0, 1.35, -length * 0.35], [0.12, 0.8, length * 0.12], body);
+        addBox(data, [-0.45, 0.65, -length * 0.4], [0.35, 0.35, length * 0.18], dark);
+        addBox(data, [0.45, 0.65, -length * 0.4], [0.35, 0.35, length * 0.18], dark);
+        return data;
+      }
       addBox(data, [0, 0.04, 0], [width * 1.15, 0.05, length * 1.08], [0.01, 0.015, 0.02]);
       addBox(data, [0, 0.65, 0], [width, 0.65, length], body);
       addBox(data, [0, 1.12, -length * 0.08], [width * 0.78, 0.5, length * 0.42], glass);

@@ -42,6 +42,10 @@
             <span>Checkpoints</span>
             <strong id="checkpoints">0</strong>
           </div>
+          <div class="stat">
+            <span>Points</span>
+            <strong id="points">0</strong>
+          </div>
         </div>
         <div id="message" class="message" role="status">Press Start engine to begin</div>
         <div class="controls-bar">
@@ -54,6 +58,7 @@
           <label for="car-select">Car</label>
           <select id="car-select" aria-label="Select car"></select>
           <button id="owner" type="button" aria-pressed="false">Owner unlock: Off</button>
+          <button id="jet" type="button">Unlock Jet: 0/1000 pts</button>
         </div>
         <div class="touch-controls" aria-label="Touch controls">
           <div class="steering">
@@ -78,7 +83,7 @@
           <li><kbd>M</kbd> mute or unmute</li>
           <li><kbd>Enter</kbd> start or restart</li>
         </ul>
-        <p>Checkpoints add 15 seconds. Leaving the road slows you down and drains time faster. Owner unlock is a local mode that unlocks all 10 cars on this device.</p>
+        <p>Checkpoints add 15 seconds and 100 points. Leaving the road slows you down and drains time faster. The fighter jet costs 1,000 points. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
     <script src="logic.js"></script>

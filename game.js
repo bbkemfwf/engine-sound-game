@@ -12,13 +12,15 @@
     rpmFill: document.getElementById('rpm-fill'),
     time: document.getElementById('time'),
     checkpoints: document.getElementById('checkpoints'),
+    points: document.getElementById('points'),
     message: document.getElementById('message'),
     start: document.getElementById('start'),
     transmission: document.getElementById('transmission'),
     camera: document.getElementById('camera'),
     mute: document.getElementById('mute'),
     carSelect: document.getElementById('car-select'),
-    owner: document.getElementById('owner')
+    owner: document.getElementById('owner'),
+    jet: document.getElementById('jet')
   };
   const input = {
     throttle: false,
@@ -33,6 +35,8 @@
   } catch (error) {
     ownerMode = false;
   }
+  let profile = loadProfile();
+  let lastCheckpoints = 0;
   let state = logic.createState();
   let started = false;
   let lastTime = 0;
@@ -66,11 +70,11 @@
   }
 
   function populateCarOptions() {
-    const preferred = logic.isCarUnlocked(state.carId, ownerMode) ? state.carId : logic.CARS[0].id;
+    const preferred = logic.isCarUnlocked(state.carId, ownerMode, profile) ? state.carId : logic.CARS[0].id;
     ui.carSelect.innerHTML = '';
     logic.CARS.forEach((car) => {
       const option = document.createElement('option');
-      const locked = !logic.isCarUnlocked(car.id, ownerMode);
+      const locked = !logic.isCarUnlocked(car.id, ownerMode, profile);
       option.value = car.id;
       option.textContent = `${car.name}${locked ? ' (locked)' : ''}`;
       option.disabled = locked;
@@ -146,6 +150,7 @@
     ensureAudio();
     state = logic.createState(ui.carSelect.value || logic.CARS[0].id);
     started = true;
+    lastCheckpoints = 0;
     lastTime = performance.now();
     resetInput();
   }
@@ -163,6 +168,27 @@
     updateUI();
   }
 
+  function loadProfile() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('engine-profile') || 'null');
+      if (saved && Number.isFinite(saved.points) && typeof saved.jetUnlocked === 'boolean') {
+        return { points: Math.max(0, saved.points), jetUnlocked: saved.jetUnlocked };
+      }
+    } catch (error) {
+      return logic.createProfile();
+    }
+    return logic.createProfile();
+  }
+
+  function saveProfile() {
+    try {
+      window.localStorage.setItem('engine-profile', JSON.stringify(profile));
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
   function saveOwnerMode() {
     try {
       window.localStorage.setItem('engine-owner-mode', String(ownerMode));
@@ -177,11 +203,24 @@
     saveOwnerMode();
     const previousCarId = state.carId;
     populateCarOptions();
-    if (!logic.isCarUnlocked(previousCarId, ownerMode)) {
+    if (!logic.isCarUnlocked(previousCarId, ownerMode, profile)) {
       state = logic.createState(logic.CARS[0].id);
       if (started) startGame();
     }
     updateUI();
+  }
+
+  function purchaseJet() {
+    const jet = logic.getCar('fighter-jet');
+    if (ownerMode || profile.jetUnlocked || !logic.purchaseJet(profile)) return;
+    saveProfile();
+    populateCarOptions();
+    ui.carSelect.value = jet.id;
+    if (started) startGame();
+    else {
+      state = logic.createState(jet.id);
+      updateUI();
+    }
   }
 
   function updateUI() {
@@ -191,6 +230,11 @@
     ui.rpmFill.style.width = `${logic.clamp((state.rpm / 7500) * 100, 0, 100)}%`;
     ui.time.textContent = state.timeLeft.toFixed(1);
     ui.checkpoints.textContent = state.checkpoints;
+    ui.points.textContent = profile.points;
+    const jet = logic.getCar('fighter-jet');
+    const jetUnlocked = ownerMode || profile.jetUnlocked;
+    ui.jet.textContent = jetUnlocked ? 'Fighter Jet: Unlocked' : `Unlock Jet: ${profile.points}/${jet.cost} pts`;
+    ui.jet.disabled = jetUnlocked || profile.points < jet.cost;
     ui.start.textContent = started ? 'Restart' : 'Start engine';
     ui.transmission.textContent = `Transmission: ${state.automatic ? 'Auto' : 'Manual'}`;
     ui.camera.textContent = `Camera: ${CAMERA_MODES[cameraMode]}`;
@@ -219,7 +263,15 @@
   function frame(now) {
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0;
     lastTime = now;
-    if (started && !state.gameOver) logic.updateState(state, input, dt);
+    if (started && !state.gameOver) {
+      logic.updateState(state, input, dt);
+      if (state.checkpoints > lastCheckpoints) {
+        const earned = state.checkpoints - lastCheckpoints;
+        lastCheckpoints = state.checkpoints;
+        logic.awardCheckpointPoints(profile, earned);
+        saveProfile();
+      }
+    }
     updateAudio();
     renderer.render(state, input, cameraMode, now);
     updateUI();
@@ -306,6 +358,7 @@
   ui.camera.addEventListener('click', cycleCamera);
   ui.mute.addEventListener('click', toggleMute);
   ui.owner.addEventListener('click', toggleOwnerMode);
+  ui.jet.addEventListener('click', purchaseJet);
   ui.carSelect.addEventListener('change', () => {
     if (started) startGame();
     else {
