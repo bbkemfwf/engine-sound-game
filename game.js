@@ -45,9 +45,22 @@
   } catch (error) {
     renderer = null;
   }
+  if (!renderer && window.EngineSoftwareRenderer) {
+    const softwareCanvas = document.createElement('canvas');
+    softwareCanvas.width = canvas.width;
+    softwareCanvas.height = canvas.height;
+    softwareCanvas.id = 'game';
+    softwareCanvas.setAttribute('aria-label', '3D racing game');
+    canvas.replaceWith(softwareCanvas);
+    try {
+      renderer = window.EngineSoftwareRenderer.create(softwareCanvas, logic);
+    } catch (error) {
+      renderer = null;
+    }
+  }
   if (!renderer) {
-    ui.overlayTitle.textContent = '3D WebGL required';
-    ui.overlaySubtitle.textContent = 'Enable WebGL or try a modern browser to play.';
+    ui.overlayTitle.textContent = '3D renderer unavailable';
+    ui.overlaySubtitle.textContent = 'Try a modern browser with Canvas support.';
     ui.start.disabled = true;
     return;
   }

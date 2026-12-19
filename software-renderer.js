@@ -1,0 +1,347 @@
+(() => {
+  function create(canvas, logic) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    function normalize(vector) {
+      const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
+      return [vector[0] / length, vector[1] / length, vector[2] / length];
+    }
+
+    function cross(a, b) {
+      return [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+      ];
+    }
+
+    function dot(a, b) {
+      return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function perspective(fov, aspect, near, far) {
+      const f = 1 / Math.tan(fov / 2);
+      return new Float32Array([
+        f / aspect, 0, 0, 0,
+        0, f, 0, 0,
+        0, 0, (far + near) / (near - far), -1,
+        0, 0, (2 * far * near) / (near - far), 0
+      ]);
+    }
+
+    function lookAt(eye, target, up) {
+      const z = normalize([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
+      const x = normalize(cross(up, z));
+      const y = cross(z, x);
+      return new Float32Array([
+        x[0], y[0], z[0], 0,
+        x[1], y[1], z[1], 0,
+        x[2], y[2], z[2], 0,
+        -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
+      ]);
+    }
+
+    function identityMatrix() {
+      return new Float32Array([
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1
+      ]);
+    }
+
+    function carModel(x, y, z, angle) {
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      return new Float32Array([
+        cosine, 0, -sine, 0,
+        0, 1, 0, 0,
+        sine, 0, cosine, 0,
+        x, y, z, 1
+      ]);
+    }
+
+    function transform(matrix, vector) {
+      return [
+        matrix[0] * vector[0] + matrix[4] * vector[1] + matrix[8] * vector[2] + matrix[12] * vector[3],
+        matrix[1] * vector[0] + matrix[5] * vector[1] + matrix[9] * vector[2] + matrix[13] * vector[3],
+        matrix[2] * vector[0] + matrix[6] * vector[1] + matrix[10] * vector[2] + matrix[14] * vector[3],
+        matrix[3] * vector[0] + matrix[7] * vector[1] + matrix[11] * vector[2] + matrix[15] * vector[3]
+      ];
+    }
+
+    function transformNormal(matrix, normal) {
+      return normalize([
+        matrix[0] * normal[0] + matrix[4] * normal[1] + matrix[8] * normal[2],
+        matrix[1] * normal[0] + matrix[5] * normal[1] + matrix[9] * normal[2],
+        matrix[2] * normal[0] + matrix[6] * normal[1] + matrix[10] * normal[2]
+      ]);
+    }
+
+    function emptyData() {
+      return { positions: [], normals: [], colors: [] };
+    }
+
+    function pushVertex(data, point, normal, color) {
+      data.positions.push(point[0], point[1], point[2]);
+      data.normals.push(normal[0], normal[1], normal[2]);
+      data.colors.push(color[0], color[1], color[2]);
+    }
+
+    function addTriangle(data, a, b, c, color) {
+      const normal = normalize(cross(
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+      ));
+      pushVertex(data, a, normal, color);
+      pushVertex(data, b, normal, color);
+      pushVertex(data, c, normal, color);
+    }
+
+    function addQuad(data, a, b, c, d, color) {
+      addTriangle(data, a, b, c, color);
+      addTriangle(data, a, c, d, color);
+    }
+
+    function addBox(data, center, size, color) {
+      const x = center[0];
+      const y = center[1];
+      const z = center[2];
+      const width = size[0];
+      const height = size[1];
+      const depth = size[2];
+      const x0 = x - width / 2;
+      const x1 = x + width / 2;
+      const y0 = y - height / 2;
+      const y1 = y + height / 2;
+      const z0 = z - depth / 2;
+      const z1 = z + depth / 2;
+      const faces = [
+        [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+        [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
+        [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
+        [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
+        [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]],
+        [[x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]]
+      ];
+      faces.forEach((face) => addQuad(data, face[0], face[1], face[2], face[3], color));
+    }
+
+    function buildWorldMesh(state) {
+      const data = emptyData();
+      const progress = state.progress;
+      const groundX = -logic.curveAt(progress + 80);
+      addQuad(
+        data,
+        [groundX - 250, -0.08, progress - 80],
+        [groundX + 250, -0.08, progress - 80],
+        [groundX + 250, -0.08, progress + 260],
+        [groundX - 250, -0.08, progress + 260],
+        [0.025, 0.1, 0.06]
+      );
+      const halfRoad = logic.ROAD_HALF_WIDTH;
+      for (let distance = progress - 40; distance < progress + 200; distance += 4) {
+        const nextDistance = distance + 4;
+        const x0 = -logic.curveAt(distance);
+        const x1 = -logic.curveAt(nextDistance);
+        const shade = Math.floor(distance / 4) % 2 === 0 ? [0.16, 0.18, 0.22] : [0.14, 0.16, 0.2];
+        addQuad(
+          data,
+          [x0 - halfRoad, 0, distance],
+          [x0 + halfRoad, 0, distance],
+          [x1 + halfRoad, 0, nextDistance],
+          [x1 - halfRoad, 0, nextDistance],
+          shade
+        );
+        addQuad(
+          data,
+          [x0 - halfRoad, 0.02, distance],
+          [x0 - halfRoad + 0.18, 0.02, distance],
+          [x1 - halfRoad + 0.18, 0.02, nextDistance],
+          [x1 - halfRoad, 0.02, nextDistance],
+          [0.85, 0.88, 0.92]
+        );
+        addQuad(
+          data,
+          [x0 + halfRoad - 0.18, 0.02, distance],
+          [x0 + halfRoad, 0.02, distance],
+          [x1 + halfRoad, 0.02, nextDistance],
+          [x1 + halfRoad - 0.18, 0.02, nextDistance],
+          [0.85, 0.88, 0.92]
+        );
+        if (Math.floor(distance / 4) % 2 === 0) {
+          addQuad(
+            data,
+            [x0 - 0.08, 0.03, distance],
+            [x0 + 0.08, 0.03, distance],
+            [x1 + 0.08, 0.03, nextDistance],
+            [x1 - 0.08, 0.03, nextDistance],
+            [0.95, 0.75, 0.1]
+          );
+        }
+        addQuad(
+          data,
+          [x0 - halfRoad, 0, distance],
+          [x0 - halfRoad, 0.55, distance],
+          [x1 - halfRoad, 0.55, nextDistance],
+          [x1 - halfRoad, 0, nextDistance],
+          [0.32, 0.36, 0.42]
+        );
+        addQuad(
+          data,
+          [x0 + halfRoad, 0, distance],
+          [x0 + halfRoad, 0.55, distance],
+          [x1 + halfRoad, 0.55, nextDistance],
+          [x1 + halfRoad, 0, nextDistance],
+          [0.32, 0.36, 0.42]
+        );
+      }
+      const checkpoint = state.nextCheckpoint;
+      if (checkpoint > progress - 40 && checkpoint < progress + 200) {
+        const x = -logic.curveAt(checkpoint);
+        const cyan = [0.05, 0.85, 0.95];
+        addBox(data, [x - halfRoad - 0.35, 1.5, checkpoint], [0.5, 3, 0.5], cyan);
+        addBox(data, [x + halfRoad + 0.35, 1.5, checkpoint], [0.5, 3, 0.5], cyan);
+        addBox(data, [x, 3.1, checkpoint], [halfRoad * 2 + 1.2, 0.35, 0.5], cyan);
+      }
+      return data;
+    }
+
+    function buildCarMesh(car) {
+      const data = emptyData();
+      const width = car.width;
+      const length = car.length;
+      const body = car.color;
+      const dark = [0.03, 0.035, 0.05];
+      const glass = [0.04, 0.12, 0.2];
+      addBox(data, [0, 0.04, 0], [width * 1.15, 0.05, length * 1.08], [0.01, 0.015, 0.02]);
+      addBox(data, [0, 0.65, 0], [width, 0.65, length], body);
+      addBox(data, [0, 1.12, -length * 0.08], [width * 0.78, 0.5, length * 0.42], glass);
+      addBox(data, [0, 1.4, -length * 0.08], [width * 0.82, 0.12, length * 0.44], body);
+      const wheelX = width / 2 + 0.08;
+      const wheelZ = length * 0.32;
+      [
+        [-wheelX, wheelZ],
+        [wheelX, wheelZ],
+        [-wheelX, -wheelZ],
+        [wheelX, -wheelZ]
+      ].forEach(([x, z]) => addBox(data, [x, 0.35, z], [0.28, 0.65, 0.65], dark));
+      const lightY = 0.72;
+      const lightZ = length / 2 + 0.04;
+      addBox(data, [-width * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
+      addBox(data, [width * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
+      addBox(data, [-width * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
+      addBox(data, [width * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
+      if (car.spoiler) {
+        addBox(data, [0, 1.15, -length * 0.42], [width * 0.9, 0.12, 0.35], body);
+        addBox(data, [-width * 0.35, 0.95, -length * 0.42], [0.12, 0.45, 0.12], dark);
+        addBox(data, [width * 0.35, 0.95, -length * 0.42], [0.12, 0.45, 0.12], dark);
+      }
+      return data;
+    }
+
+    function shade(color, normal, depth) {
+      const light = normalize([0.4, 0.8, 0.3]);
+      const diffuse = 0.35 + 0.65 * Math.abs(dot(normal, light));
+      const fog = Math.min(1, Math.max(0, (depth - 70) / 150));
+      const fogColor = [0.03, 0.06, 0.1];
+      const channels = color.map((channel, index) => {
+        const lit = channel * diffuse;
+        const mixed = lit + (fogColor[index] - lit) * fog;
+        return Math.round(Math.min(1, Math.max(0, mixed)) * 255);
+      });
+      return `rgb(${channels[0]}, ${channels[1]}, ${channels[2]})`;
+    }
+
+    function collectTriangles(data, model, view, projection, triangles) {
+      for (let offset = 0; offset < data.positions.length; offset += 9) {
+        const points = [];
+        let depth = 0;
+        let skipped = false;
+        for (let vertex = 0; vertex < 3; vertex += 1) {
+          const index = offset + vertex * 3;
+          const local = [data.positions[index], data.positions[index + 1], data.positions[index + 2], 1];
+          const world = transform(model, local);
+          const viewPoint = transform(view, world);
+          if (viewPoint[2] > -0.1) {
+            skipped = true;
+            break;
+          }
+          const clip = transform(projection, viewPoint);
+          if (clip[3] <= 0) {
+            skipped = true;
+            break;
+          }
+          const ndcX = clip[0] / clip[3];
+          const ndcY = clip[1] / clip[3];
+          points.push([
+            (ndcX + 1) * 0.5 * canvas.width,
+            (1 - ndcY) * 0.5 * canvas.height
+          ]);
+          depth += -viewPoint[2] / 3;
+        }
+        if (skipped) continue;
+        const normal = transformNormal(model, [data.normals[offset], data.normals[offset + 1], data.normals[offset + 2]]);
+        const color = shade([data.colors[offset], data.colors[offset + 1], data.colors[offset + 2]], normal, depth);
+        triangles.push({ points, depth, color });
+      }
+    }
+
+    const identity = identityMatrix();
+    let cachedCarId = null;
+    let cachedCarData = null;
+
+    function render(state, input, cameraMode, now) {
+      const car = logic.getCar(state.carId);
+      if (cachedCarId !== car.id) {
+        cachedCarData = buildCarMesh(car);
+        cachedCarId = car.id;
+      }
+      const carX = -logic.curveAt(state.progress) - state.lateral;
+      const carZ = state.progress;
+      const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      const angle = -steer * 0.12 - state.lateralVelocity * 0.025;
+      let eye;
+      let target;
+      if (cameraMode === 1) {
+        eye = [carX, 1.25, carZ + 1.2];
+        target = [carX, 1, carZ + 18];
+      } else if (cameraMode === 2) {
+        const orbit = Math.sin(now * 0.0003) * 4;
+        eye = [carX + 7 + orbit, 4.2, carZ - 5];
+        target = [carX, 0.8, carZ + 2];
+      } else {
+        eye = [carX, 3.4, carZ - 8];
+        target = [carX, 1, carZ + 10];
+      }
+      const view = lookAt(eye, target, [0, 1, 0]);
+      const projection = perspective(Math.PI / 3, canvas.width / canvas.height, 0.1, 350);
+      const triangles = [];
+      collectTriangles(buildWorldMesh(state), identity, view, projection, triangles);
+      collectTriangles(cachedCarData, carModel(carX, 0, carZ, angle), view, projection, triangles);
+      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gradient.addColorStop(0, '#07121f');
+      gradient.addColorStop(1, '#0f2740');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      triangles.sort((a, b) => b.depth - a.depth);
+      triangles.forEach((triangle) => {
+        ctx.beginPath();
+        ctx.moveTo(triangle.points[0][0], triangle.points[0][1]);
+        ctx.lineTo(triangle.points[1][0], triangle.points[1][1]);
+        ctx.lineTo(triangle.points[2][0], triangle.points[2][1]);
+        ctx.closePath();
+        ctx.fillStyle = triangle.color;
+        ctx.fill();
+        ctx.strokeStyle = triangle.color;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+    }
+
+    return { render };
+  }
+
+  window.EngineSoftwareRenderer = { create };
+})();
