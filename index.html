@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Engine Sound Game</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app">
+      <header class="hero">
+        <p class="eyebrow">Arcade audio driving</p>
+        <h1>Engine Sound Game</h1>
+        <p>Chase checkpoints, hold the road, and make the engine sing.</p>
+      </header>
+      <section class="game-shell" aria-label="Engine Sound Game">
+        <canvas id="game" width="960" height="600" aria-label="Top-down racing game"></canvas>
+        <div class="hud" aria-live="off">
+          <div class="stat">
+            <span>Speed</span>
+            <strong id="speed">0</strong>
+            <small>km/h</small>
+          </div>
+          <div class="stat">
+            <span>Gear</span>
+            <strong id="gear">0</strong>
+          </div>
+          <div class="stat rpm-stat">
+            <span> RPM <b id="rpm">900</b></span>
+            <div class="rpm-track"><div id="rpm-fill"></div></div>
+          </div>
+          <div class="stat">
+            <span>Time</span>
+            <strong id="time">45.0</strong>
+            <small>seconds</small>
+          </div>
+          <div class="stat">
+            <span>Checkpoints</span>
+            <strong id="checkpoints">0</strong>
+          </div>
+        </div>
+        <div id="message" class="message" role="status">Press Start engine to begin</div>
+        <div class="controls-bar">
+          <button id="start" class="primary" type="button">Start engine</button>
+          <button id="transmission" type="button">Transmission: Auto</button>
+          <button id="mute" type="button" aria-pressed="false">Sound: On</button>
+        </div>
+        <div class="touch-controls" aria-label="Touch controls">
+          <div class="steering">
+            <button data-control="left" aria-label="Steer left" type="button">←</button>
+            <button data-control="right" aria-label="Steer right" type="button">→</button>
+          </div>
+          <div class="pedals">
+            <button data-control="brake" aria-label="Brake" type="button">Brake</button>
+            <button data-control="throttle" class="throttle" aria-label="Throttle" type="button">Throttle</button>
+          </div>
+        </div>
+      </section>
+      <section class="help">
+        <h2>Controls</h2>
+        <ul>
+          <li><kbd>W</kbd> or <kbd>↑</kbd> throttle</li>
+          <li><kbd>S</kbd> or <kbd>↓</kbd> brake</li>
+          <li><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> steer</li>
+          <li><kbd>X</kbd> toggle automatic/manual transmission</li>
+          <li><kbd>Shift</kbd> upshift and <kbd>Ctrl</kbd> downshift in manual mode</li>
+          <li><kbd>M</kbd> mute or unmute</li>
+          <li><kbd>Enter</kbd> start or restart</li>
+        </ul>
+        <p>Checkpoints add 15 seconds. Leaving the road slows you down and drains time faster.</p>
+      </section>
+    </main>
+    <script src="logic.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

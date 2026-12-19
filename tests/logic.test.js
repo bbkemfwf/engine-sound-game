@@ -1,0 +1,66 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const logic = require('../logic.js');
+
+test('automatic gear changes with speed', () => {
+  assert.equal(logic.automaticGear(0), 1);
+  assert.equal(logic.automaticGear(13), 2);
+  assert.equal(logic.automaticGear(35), 4);
+  assert.equal(logic.automaticGear(90), 6);
+});
+
+test('rpm stays within the display range', () => {
+  assert.equal(logic.rpmFor(0, 0), 900);
+  assert.equal(logic.rpmFor(100, 1), 7500);
+  assert.equal(logic.rpmFor(20, 6), 900 + (20 / 82) * 6100);
+});
+
+test('throttle moves the car and consumes time', () => {
+  const state = logic.createState();
+  for (let frame = 0; frame < 60; frame += 1) {
+    logic.updateState(state, { throttle: true }, 1 / 60);
+  }
+  assert.ok(state.speed > 0);
+  assert.ok(state.progress > 0);
+  assert.ok(state.timeLeft < 45);
+});
+
+test('checkpoints award score and time', () => {
+  const state = logic.createState();
+  state.progress = 499;
+  state.speed = 20;
+  logic.updateState(state, { throttle: true }, 0.05);
+  assert.equal(state.checkpoints, 1);
+  assert.equal(state.nextCheckpoint, 1000);
+  assert.ok(state.timeLeft > 59);
+});
+
+test('off-road driving slows the car and drains extra time', () => {
+  const state = logic.createState();
+  state.lateral = 20;
+  state.speed = 30;
+  const initialTime = state.timeLeft;
+  logic.updateState(state, {}, 0.05);
+  assert.equal(state.offRoad, true);
+  assert.ok(state.speed < 30);
+  assert.ok(state.timeLeft < initialTime - 0.05);
+});
+
+test('manual shifting and transmission toggle work', () => {
+  const state = logic.createState();
+  logic.shiftGear(state, 1);
+  assert.equal(state.automatic, false);
+  assert.equal(state.gear, 1);
+  logic.shiftGear(state, 1);
+  assert.equal(state.gear, 2);
+  logic.toggleTransmission(state);
+  assert.equal(state.automatic, true);
+});
+
+test('time running out ends the game', () => {
+  const state = logic.createState();
+  state.timeLeft = 0.01;
+  logic.updateState(state, {}, 0.05);
+  assert.equal(state.gameOver, true);
+  assert.equal(state.timeLeft, 0);
+});
