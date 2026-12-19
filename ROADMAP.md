@@ -3,6 +3,7 @@
 ## Current architecture
 
 - `logic.js`: vehicle stats, customization, progression, physics, and game-mode rules.
+- `city.js`: coordinate-based open-world physics, 12 districts, road grid, streamed procedural scenery, pedestrians, traffic, discoveries, and city cameras.
 - `renderer.js`: WebGL 3D renderer.
 - `software-renderer.js`: Canvas 2D software 3D renderer for browsers without WebGL.
 - `game.js`: input, UI, audio, persistence, and game-loop coordination.
@@ -25,7 +26,7 @@ Implemented in this branch:
 - Persistent driver statistics, 25 discoverable locations, achievements, rotating daily/weekly challenges, repair costs, and photography mode with orbit, zoom, and FOV controls.
 - Standalone Drag Race time attack with personal best tracking.
 - Opening main menu with Play, Garage, Career, and Settings actions.
-- Free Roam City with straight streets, sidewalks, nearby buildings, traffic lights, and discovery gates instead of highway driving.
+- Free Roam City with a 10 km × 10 km coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
 
 ## Phase 2 — Environment and renderer expansion
 

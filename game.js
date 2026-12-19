@@ -17,6 +17,8 @@
     level: document.getElementById('level'),
     drift: document.getElementById('drift'),
     damage: document.getElementById('damage'),
+    minimap: document.getElementById('minimap'),
+    districtLabel: document.getElementById('district-label'),
     message: document.getElementById('message'),
     start: document.getElementById('start'),
     menuPlay: document.getElementById('menu-play'),
@@ -61,6 +63,7 @@
     upgradeSuspension: document.getElementById('upgrade-suspension'),
     upgradeTyres: document.getElementById('upgrade-tyres')
   };
+  const minimapContext = ui.minimap ? ui.minimap.getContext('2d') : null;
   const input = {
     throttle: false,
     brake: false,
@@ -76,7 +79,7 @@
     ownerMode = false;
   }
   let profile = loadProfile();
-  let state = logic.createState(logic.CARS[0].id, 'free-roam', profile.customization);
+  let state = createGameState(logic.CARS[0].id, 'free-roam');
   let started = false;
   let menuOpen = true;
   let lastTime = 0;
@@ -146,8 +149,19 @@
     }
   }
 
+  function createGameState(carId, mode) {
+    const nextState = logic.createState(carId, mode, profile.customization);
+    if (mode === 'free-roam' && window.CityEngine) {
+      window.CityEngine.createCityState(nextState, profile.cityPosition);
+    }
+    return nextState;
+  }
+
   function saveProfile() {
     try {
+      if (state && state.city) {
+        profile.cityPosition = { x: state.city.x, z: state.city.z, heading: state.city.heading };
+      }
       window.localStorage.setItem('engine-profile', JSON.stringify(profile));
       return true;
     } catch (error) {
@@ -198,7 +212,7 @@
 
   function selectCar(carId) {
     const selectedId = prepareCarSelection(carId);
-    state = logic.createState(selectedId, state.mode, profile.customization);
+    state = createGameState(selectedId, state.mode);
     saveProfile();
     syncCustomizationUI();
     updateUI();
@@ -345,7 +359,7 @@
   function startGame() {
     ensureAudio();
     const selectedId = prepareCarSelection(ui.carSelect.value || logic.CARS[0].id);
-    state = logic.createState(selectedId, ui.modeSelect.value, profile.customization);
+    state = createGameState(selectedId, ui.modeSelect.value);
     saveProfile();
     state.weather = weather;
     state.timeOfDay = timeOfDay;
@@ -376,7 +390,7 @@
     const previousCarId = state.carId;
     populateCarOptions();
     if (!logic.isCarUnlocked(previousCarId, ownerMode, profile)) {
-      state = logic.createState(logic.CARS[0].id, state.mode, profile.customization);
+      state = createGameState(logic.CARS[0].id, state.mode);
       if (started) startGame();
     }
     updateUI();
@@ -467,6 +481,52 @@
     });
   }
 
+  function drawMinimap() {
+    if (!minimapContext) return;
+    const context = minimapContext;
+    const size = ui.minimap.width;
+    context.clearRect(0, 0, size, size);
+    context.fillStyle = '#020617';
+    context.fillRect(0, 0, size, size);
+    if (state.mode !== 'free-roam' || !state.city || !window.CityEngine) {
+      ui.districtLabel.textContent = 'Road mode';
+      return;
+    }
+    const citySize = window.CityEngine.CITY_SIZE;
+    context.strokeStyle = '#475569';
+    context.lineWidth = 1;
+    for (let position = 0; position <= citySize; position += window.CityEngine.BLOCK_SIZE) {
+      const coordinate = (position / citySize) * size;
+      context.beginPath();
+      context.moveTo(coordinate, 0);
+      context.lineTo(coordinate, size);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(0, coordinate);
+      context.lineTo(size, coordinate);
+      context.stroke();
+    }
+    window.CityEngine.CITY_LOCATIONS.forEach((location) => {
+      context.fillStyle = state.city.discovered.includes(location.id) ? '#64748b' : '#fbbf24';
+      context.beginPath();
+      context.arc((location.x / citySize) * size, (location.z / citySize) * size, 2.5, 0, Math.PI * 2);
+      context.fill();
+    });
+    const playerX = (state.city.x / citySize) * size;
+    const playerY = (state.city.z / citySize) * size;
+    context.strokeStyle = '#f97316';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(playerX, playerY);
+    context.lineTo(playerX + Math.sin(state.city.heading) * 9, playerY + Math.cos(state.city.heading) * 9);
+    context.stroke();
+    context.fillStyle = '#f97316';
+    context.beginPath();
+    context.arc(playerX, playerY, 4, 0, Math.PI * 2);
+    context.fill();
+    ui.districtLabel.textContent = state.city.district;
+  }
+
   function updateUI() {
     ui.speed.textContent = Math.round(state.speed * 3.6);
     ui.gear.textContent = state.gear;
@@ -523,7 +583,7 @@
     else if (state.gameOver) message = state.reward > 0 ? `Finished! Reward: $${state.reward}` : state.message;
     else if (state.messageTime <= 0) {
       const hints = {
-        'free-roam': 'Explore and collect checkpoints',
+        'free-roam': `${state.city ? state.city.district : 'City'} · Explore and discover landmarks`,
         'time-trial': 'Reach 2000m before time runs out',
         'drift-challenge': 'Hold Space + steer to drift',
         'speed-challenge': 'Reach 85% of top speed',
@@ -545,9 +605,19 @@
     if (started && !state.gameOver && !photoMode && !menuOpen) {
       const previousGear = state.gear;
       const previousDamage = state.damage;
-      logic.updateState(state, input, dt);
+      let discovered = [];
+      if (state.mode === 'free-roam' && window.CityEngine) {
+        if (!state.city) window.CityEngine.createCityState(state, profile.cityPosition);
+        window.CityEngine.updateState(state, input, dt, logic);
+        state.city.discovered = profile.discovered;
+        discovered = window.CityEngine.getNearbyLocations(state.city.x, state.city.z)
+          .map((location) => logic.discoverLocation(profile, location.id))
+          .filter(Boolean);
+      } else {
+        logic.updateState(state, input, dt);
+        discovered = logic.discoverLocations(profile, state.progress);
+      }
       logic.recordDrive(profile, state, dt);
-      const discovered = logic.discoverLocations(profile, state.progress);
       if (discovered.length) {
         customizationMessage = `Discovered ${discovered[0].name}`;
         saveProfile();
@@ -575,6 +645,7 @@
     }
     updateAudio();
     renderer.render(state, input, photoMode ? 3 : cameraMode, now);
+    drawMinimap();
     updateUI();
     if (now - lastCareerRender > 500) {
       lastCareerRender = now;
@@ -675,7 +746,7 @@
   ui.modeSelect.addEventListener('change', () => {
     if (started) startGame();
     else {
-      state = logic.createState(state.carId, ui.modeSelect.value, profile.customization);
+      state = createGameState(state.carId, ui.modeSelect.value);
       updateUI();
     }
   });
@@ -743,7 +814,7 @@
 
   populateCarOptions();
   const initialId = prepareCarSelection(ui.carSelect.value || logic.CARS[0].id);
-  state = logic.createState(initialId, ui.modeSelect.value, profile.customization);
+  state = createGameState(initialId, ui.modeSelect.value);
   syncCustomizationUI();
   updateUI();
   renderCareerPanels();

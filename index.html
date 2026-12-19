@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ultimate Racing</title>
-    <link rel="stylesheet" href="styles.css?v=9">
+    <link rel="stylesheet" href="styles.css?v=10">
   </head>
   <body class="menu-open">
     <main class="app">
       <nav id="main-menu" class="main-menu" aria-label="Main menu">
-        <p class="eyebrow">Ultimate Racing · Build 9</p>
+        <p class="eyebrow">Ultimate Racing · Build 10</p>
         <h1>Ultimate Racing</h1>
         <p>Explore the city, customize your collection, and track your career.</p>
         <div class="menu-actions">
@@ -20,7 +20,7 @@
         </div>
       </nav>
       <header class="hero">
-        <p class="eyebrow">Arcade audio driving · Build 9</p>
+        <p class="eyebrow">Arcade audio driving · Build 10</p>
         <h1>Ultimate Racing</h1>
         <p>Customize your vehicle, master the drift, and chase checkpoints in 3D.</p>
       </header>
@@ -74,6 +74,10 @@
             <span>Damage</span>
             <strong id="damage">0%</strong>
           </div>
+        </div>
+        <div class="minimap-wrap" aria-label="City navigation">
+          <canvas id="minimap" width="180" height="180" aria-label="City minimap"></canvas>
+          <span id="district-label">Old Town</span>
         </div>
         <div id="message" class="message" role="status">Choose a mode and press Start</div>
         <div class="controls-bar">
@@ -205,11 +209,12 @@
         <p>Checkpoints award 100 points. The fighter jet costs 1,000 points. Rain reduces grip. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
-    <script src="vehicles.js?v=9"></script>
-    <script src="career.js?v=9"></script>
-    <script src="logic.js?v=9"></script>
-    <script src="renderer.js?v=9"></script>
-    <script src="software-renderer.js?v=9"></script>
-    <script src="game.js?v=9"></script>
+    <script src="vehicles.js?v=10"></script>
+    <script src="career.js?v=10"></script>
+    <script src="logic.js?v=10"></script>
+    <script src="city.js?v=10"></script>
+    <script src="renderer.js?v=10"></script>
+    <script src="software-renderer.js?v=10"></script>
+    <script src="game.js?v=10"></script>
   </body>
 </html>

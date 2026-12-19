@@ -105,18 +105,25 @@
     profile.favouriteCar = state.carId;
   }
 
+  function discoverLocation(profile, id) {
+    const location = CAREER_LOCATIONS.find((entry) => entry.id === id);
+    if (!location || profile.discovered.includes(id)) return null;
+    profile.discovered.push(id);
+    profile.money += location.reward;
+    profile.xp += location.xp;
+    profile.reputation += location.xp;
+    updateLevel(profile);
+    return location;
+  }
+
   function discoverLocations(profile, progress) {
     const found = [];
     CAREER_LOCATIONS.forEach((location) => {
-      if (progress >= location.progress && !profile.discovered.includes(location.id)) {
-        profile.discovered.push(location.id);
-        profile.money += location.reward;
-        profile.xp += location.xp;
-        profile.reputation += location.xp;
-        found.push(location);
+      if (progress >= location.progress) {
+        const discovered = discoverLocation(profile, location.id);
+        if (discovered) found.push(discovered);
       }
     });
-    updateLevel(profile);
     return found;
   }
 
@@ -245,6 +252,7 @@
     createCareerProfile,
     recordDrive,
     recordRaceResult,
+    discoverLocation,
     discoverLocations,
     checkAchievements,
     getChallengeRotation,

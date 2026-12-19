@@ -373,34 +373,38 @@
         cachedCarData = buildCarMesh(car, customization);
         cachedCarKey = carKey;
       }
-      const carX = (state.mode === 'free-roam' ? 0 : -logic.curveAt(state.progress)) - state.lateral;
-      const carZ = state.progress;
+      const cityEngine = window.CityEngine;
+      const cityCamera = state.city && cityEngine ? cityEngine.getCamera(state, cameraMode, now) : null;
+      const carX = cityCamera ? cityCamera.carX : (state.mode === 'free-roam' ? 0 : -logic.curveAt(state.progress)) - state.lateral;
+      const carZ = cityCamera ? cityCamera.carZ : state.progress;
       const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-      const angle = -steer * 0.12 - state.lateralVelocity * 0.025;
-      let eye;
-      let target;
-      if (cameraMode === 1) {
-        eye = [carX, 1.25, carZ + 1.2];
-        target = [carX, 1, carZ + 18];
-      } else if (cameraMode === 2) {
-        const orbit = Math.sin(now * 0.0003) * 4;
-        eye = [carX + 7 + orbit, 4.2, carZ - 5];
-        target = [carX, 0.8, carZ + 2];
-      } else if (cameraMode === 3) {
-        const photo = state.photo || {};
-        const zoom = photo.zoom || 1;
-        const orbit = (photo.orbit || 0) + now * 0.0002;
-        eye = [carX + Math.sin(orbit) * 8 * zoom, 3.2, carZ + Math.cos(orbit) * 8 * zoom];
-        target = [carX, 0.8, carZ];
-      } else {
-        eye = [carX, 3.4, carZ - 8];
-        target = [carX, 1, carZ + 10];
+      const angle = cityCamera ? cityCamera.angle : -steer * 0.12 - state.lateralVelocity * 0.025;
+      let eye = cityCamera ? cityCamera.eye : null;
+      let target = cityCamera ? cityCamera.target : null;
+      if (!cityCamera) {
+        if (cameraMode === 1) {
+          eye = [carX, 1.25, carZ + 1.2];
+          target = [carX, 1, carZ + 18];
+        } else if (cameraMode === 2) {
+          const orbit = Math.sin(now * 0.0003) * 4;
+          eye = [carX + 7 + orbit, 4.2, carZ - 5];
+          target = [carX, 0.8, carZ + 2];
+        } else if (cameraMode === 3) {
+          const photo = state.photo || {};
+          const zoom = photo.zoom || 1;
+          const orbit = (photo.orbit || 0) + now * 0.0002;
+          eye = [carX + Math.sin(orbit) * 8 * zoom, 3.2, carZ + Math.cos(orbit) * 8 * zoom];
+          target = [carX, 0.8, carZ];
+        } else {
+          eye = [carX, 3.4, carZ - 8];
+          target = [carX, 1, carZ + 10];
+        }
       }
       const view = lookAt(eye, target, [0, 1, 0]);
-      const fov = cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
+      const fov = cityCamera ? cityCamera.fov : cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
       const projection = perspective(fov, canvas.width / canvas.height, 0.1, 350);
       const triangles = [];
-      collectTriangles(buildWorldMesh(state), identity, view, projection, triangles);
+      collectTriangles(cityCamera ? cityEngine.buildWorldMesh(state) : buildWorldMesh(state), identity, view, projection, triangles);
       collectTriangles(cachedCarData, carModel(carX, 0, carZ, angle), view, projection, triangles);
       const palettes = {
         day: ['#07121f', '#0f2740'],
