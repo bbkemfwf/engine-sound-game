@@ -105,3 +105,48 @@ test('checkpoint points purchase and unlock the fighter jet', () => {
   assert.equal(profile.jetUnlocked, true);
   assert.equal(logic.isCarUnlocked('fighter-jet', false, profile), true);
 });
+
+test('upgrades improve vehicle performance and cost money', () => {
+  const profile = logic.createProfile();
+  const car = logic.getCar('comet');
+  const before = logic.customizationStats(car, profile.customization);
+  assert.equal(logic.purchaseUpgrade(profile, 'engine'), true);
+  const after = logic.customizationStats(car, profile.customization);
+  assert.ok(after.maxSpeed > before.maxSpeed);
+  assert.ok(after.acceleration > before.acceleration);
+  assert.equal(profile.money, 200);
+  assert.equal(profile.customization.engine, 1);
+});
+
+test('race rewards increase money, XP, and driver level', () => {
+  const profile = logic.createProfile();
+  logic.claimReward(profile, 1000);
+  assert.equal(profile.money, 1500);
+  assert.equal(profile.xp, 1000);
+  assert.equal(profile.level, 2);
+});
+
+test('handbrake steering produces drift score', () => {
+  const state = logic.createState();
+  state.speed = 30;
+  for (let frame = 0; frame < 30; frame += 1) {
+    logic.updateState(state, { throttle: true, handbrake: true, right: true }, 1 / 60);
+  }
+  assert.equal(state.drifting, true);
+  assert.ok(state.driftScore > 0);
+});
+
+test('free roam does not drain the timer', () => {
+  const state = logic.createState(logic.CARS[0].id, 'free-roam');
+  const initialTime = state.timeLeft;
+  logic.updateState(state, {}, 0.05);
+  assert.equal(state.timeLeft, initialTime);
+});
+
+test('speed challenge finishes at the target speed', () => {
+  const state = logic.createState(logic.CARS[0].id, 'speed-challenge');
+  state.speed = logic.getCar('comet').maxSpeed;
+  logic.updateState(state, {}, 0.016);
+  assert.equal(state.gameOver, true);
+  assert.equal(state.reward, 400);
+});

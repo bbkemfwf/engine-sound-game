@@ -281,6 +281,16 @@
           [x1 + halfRoad, 0, nextDistance],
           [0.32, 0.36, 0.42]
         );
+        const marker = Math.floor(distance / 40);
+        if (marker % 2 === 0) {
+          const zone = ((Math.floor(distance / 1000) % 4) + 4) % 4;
+          const side = marker % 4 === 0 ? -1 : 1;
+          const sceneryX = x0 + side * (halfRoad + 8 + (marker % 5) * 3);
+          const height = zone === 0 ? 10 + (marker % 4) * 4 : zone === 1 ? 4 + (marker % 3) * 2 : zone === 2 ? 8 + (marker % 5) * 3 : 6 + (marker % 4) * 2;
+          const sceneryWidth = zone === 0 ? 6 : zone === 1 ? 2.5 : 4;
+          const sceneryColor = zone === 0 ? [0.18, 0.2, 0.26] : zone === 1 ? [0.08, 0.3, 0.16] : zone === 2 ? [0.32, 0.32, 0.36] : [0.22, 0.22, 0.25];
+          addBox(data, [sceneryX, height / 2, distance], [sceneryWidth, height, sceneryWidth], sceneryColor);
+        }
       }
       const checkpoint = state.nextCheckpoint;
       if (checkpoint > progress - 40 && checkpoint < progress + 200) {
@@ -293,13 +303,16 @@
       return data;
     }
 
-    function buildCarMesh(car) {
+    function buildCarMesh(car, customization) {
       const data = emptyData();
       const width = car.width;
       const length = car.length;
-      const body = car.color;
+      const settings = customization || logic.createCustomization();
+      const body = logic.hexToRgb(settings.paint, car.color).map((channel) => Math.min(1, channel * (settings.finish === 'matte' ? 0.72 : 1.08)));
       const dark = [0.03, 0.035, 0.05];
       const glass = [0.04, 0.12, 0.2];
+      const rimColor = settings.rims === 'chrome' ? [0.8, 0.8, 0.85] : settings.rims === 'black' ? [0.05, 0.05, 0.06] : [0.35, 0.35, 0.4];
+      const wheelSize = settings.rims === 'large' ? 0.75 : 0.65;
       if (car.type === 'jet') {
         addBox(data, [0, 0.04, 0], [width * 2.8, 0.05, length * 1.1], [0.01, 0.015, 0.02]);
         addBox(data, [0, 0.8, 0], [0.8, 0.6, length], body);
@@ -323,17 +336,26 @@
         [wheelX, wheelZ],
         [-wheelX, -wheelZ],
         [wheelX, -wheelZ]
-      ].forEach(([x, z]) => addBox(data, [x, 0.35, z], [0.28, 0.65, 0.65], dark));
+      ].forEach(([x, z]) => addBox(data, [x, 0.35, z], [0.28, wheelSize, wheelSize], rimColor));
       const lightY = 0.72;
       const lightZ = length / 2 + 0.04;
       addBox(data, [-width * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
       addBox(data, [width * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
       addBox(data, [-width * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
       addBox(data, [width * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
-      if (car.spoiler) {
+      if (car.spoiler || settings.spoiler) {
         addBox(data, [0, 1.15, -length * 0.42], [width * 0.9, 0.12, 0.35], body);
         addBox(data, [-width * 0.35, 0.95, -length * 0.42], [0.12, 0.45, 0.12], dark);
         addBox(data, [width * 0.35, 0.95, -length * 0.42], [0.12, 0.45, 0.12], dark);
+      }
+      if (settings.bodyKit === 'race') {
+        addBox(data, [0, 0.35, length * 0.48], [width * 0.95, 0.12, 0.25], dark);
+        addBox(data, [-width * 0.48, 0.35, 0], [0.12, 0.18, length * 0.7], dark);
+        addBox(data, [width * 0.48, 0.35, 0], [0.12, 0.18, length * 0.7], dark);
+      }
+      if (settings.bodyKit === 'wide') {
+        addBox(data, [-width * 0.52, 0.55, 0], [0.18, 0.35, length * 0.75], body);
+        addBox(data, [width * 0.52, 0.55, 0], [0.18, 0.35, length * 0.75], body);
       }
       return data;
     }
@@ -341,13 +363,15 @@
     const worldMesh = createMesh();
     const carMesh = createMesh();
     const identity = identityMatrix();
-    let renderedCarId = null;
+    let renderedCarKey = null;
 
     function render(state, input, cameraMode, now) {
       const car = logic.getCar(state.carId);
-      if (renderedCarId !== car.id) {
-        updateMesh(carMesh, buildCarMesh(car));
-        renderedCarId = car.id;
+      const customization = state.customization || logic.createCustomization();
+      const carKey = `${car.id}:${JSON.stringify(customization)}`;
+      if (renderedCarKey !== carKey) {
+        updateMesh(carMesh, buildCarMesh(car, customization));
+        renderedCarKey = carKey;
       }
       updateMesh(worldMesh, buildWorldMesh(state));
       const carX = -logic.curveAt(state.progress) - state.lateral;
@@ -367,15 +391,22 @@
         eye = [carX, 3.4, carZ - 8];
         target = [carX, 1, carZ + 10];
       }
+      const palettes = {
+        day: { sky: [0.12, 0.2, 0.32], light: [0.4, 0.8, 0.3] },
+        sunset: { sky: [0.25, 0.1, 0.18], light: [0.9, 0.4, 0.2] },
+        night: { sky: [0.01, 0.02, 0.05], light: [0.2, 0.3, 0.5] }
+      };
+      const palette = palettes[state.timeOfDay] || palettes.day;
+      const rainFactor = state.weather === 'rain' ? 0.65 : 1;
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearColor(0.03, 0.06, 0.1, 1);
+      gl.clearColor(palette.sky[0] * rainFactor, palette.sky[1] * rainFactor, palette.sky[2] * rainFactor, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
       gl.useProgram(program);
       gl.uniformMatrix4fv(uniforms.projection, false, perspective(Math.PI / 3, canvas.width / canvas.height, 0.1, 350));
       gl.uniformMatrix4fv(uniforms.view, false, lookAt(eye, target, [0, 1, 0]));
-      gl.uniform3fv(uniforms.light, [0.4, 0.8, 0.3]);
+      gl.uniform3fv(uniforms.light, palette.light.map((channel) => channel * rainFactor));
       gl.uniformMatrix4fv(uniforms.model, false, identity);
       drawMesh(worldMesh);
       gl.uniformMatrix4fv(uniforms.model, false, carModel(carX, 0, carZ, angle));

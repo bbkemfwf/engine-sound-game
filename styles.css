@@ -335,6 +335,167 @@ kbd {
   text-align: center;
 }
 
+.settings-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 14px;
+  border-top: 1px solid #1e293b;
+  background: #0f172a;
+}
+
+.controls-bar label,
+.settings-bar label {
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.controls-bar select,
+.settings-bar select,
+.customization select,
+.customization input[type="color"] {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #475569;
+  border-radius: 12px;
+  background: #1e293b;
+  color: #e2e8f0;
+  font: inherit;
+  font-weight: 700;
+}
+
+.customization {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid #1e293b;
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.82);
+}
+
+.customization h2 {
+  margin: 0 0 16px;
+  font-size: 1.2rem;
+}
+
+.custom-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.custom-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.custom-grid input[type="color"] {
+  width: 100%;
+  padding: 2px;
+}
+
+.custom-grid .check {
+  flex-direction: row;
+  align-items: center;
+  align-self: end;
+  min-height: 44px;
+}
+
+.upgrade-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.customization button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #475569;
+  border-radius: 12px;
+  background: #1e293b;
+  color: #e2e8f0;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.customization button:hover:not(:disabled) {
+  border-color: #fb923c;
+  background: #334155;
+}
+
+.customization button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#customization-status {
+  margin: 14px 0 0;
+  color: #94a3b8;
+}
+
+.weather-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: background-color 0.6s;
+}
+
+.hud,
+.message,
+.overlay,
+.controls-bar,
+.garage-bar,
+.settings-bar,
+.touch-controls {
+  z-index: 2;
+}
+
+.controls-bar,
+.garage-bar,
+.settings-bar,
+.touch-controls {
+  position: relative;
+}
+
+.game-shell.weather-rain .weather-overlay {
+  background-image: repeating-linear-gradient(105deg, transparent 0 18px, rgba(255, 255, 255, 0.18) 19px 20px, transparent 21px 40px);
+  background-size: 200% 200%;
+  animation: rain 0.7s linear infinite;
+}
+
+.game-shell.weather-fog .weather-overlay {
+  background-color: rgba(200, 210, 220, 0.28);
+}
+
+.game-shell.time-night .weather-overlay {
+  background-color: rgba(0, 0, 30, 0.45);
+}
+
+.game-shell.time-sunset .weather-overlay {
+  background-color: rgba(255, 100, 40, 0.16);
+}
+
+@keyframes rain {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 200px;
+  }
+}
+
 @media (hover: none), (max-width: 700px) {
   .app {
     padding: 24px 12px 32px;
