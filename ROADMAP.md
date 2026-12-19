@@ -24,6 +24,8 @@ Implemented in this branch:
 - Expanded HUD, garage, settings, and customization interface.
 - Persistent driver statistics, 25 discoverable locations, achievements, rotating daily/weekly challenges, repair costs, and photography mode with orbit, zoom, and FOV controls.
 - Standalone Drag Race time attack with personal best tracking.
+- Opening main menu with Play, Garage, Career, and Settings actions.
+- Free Roam City with straight streets, sidewalks, nearby buildings, traffic lights, and discovery gates instead of highway driving.
 
 ## Phase 2 — Environment and renderer expansion
 

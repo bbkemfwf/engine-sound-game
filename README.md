@@ -10,7 +10,7 @@ Open `index.html` in a modern browser, or serve the folder locally:
 python3 -m http.server 8000
 ```
 
-Then visit `http://localhost:8000`. Choose a mode and press **Start engine** or **Enter**. Audio starts after a user interaction, as required by browser autoplay rules.
+Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City uses straight city streets, sidewalks, nearby buildings, traffic lights, and discoverable locations instead of a highway. Audio starts after a user interaction, as required by browser autoplay rules.
 
 ## Game modes
 

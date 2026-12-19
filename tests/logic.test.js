@@ -144,6 +144,16 @@ test('free roam does not drain the timer', () => {
   assert.equal(state.timeLeft, initialTime);
 });
 
+test('free roam city driving does not apply highway curve force', () => {
+  const state = logic.createState(logic.CARS[0].id, 'free-roam');
+  state.speed = 30;
+  for (let frame = 0; frame < 60; frame += 1) {
+    logic.updateState(state, {}, 1 / 60);
+  }
+  assert.equal(state.lateralVelocity, 0);
+  assert.equal(state.lateral, 0);
+});
+
 test('speed challenge finishes at the target speed', () => {
   const state = logic.createState(logic.CARS[0].id, 'speed-challenge');
   state.speed = logic.getCar('comet').maxSpeed;

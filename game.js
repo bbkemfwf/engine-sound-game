@@ -19,6 +19,11 @@
     damage: document.getElementById('damage'),
     message: document.getElementById('message'),
     start: document.getElementById('start'),
+    menuPlay: document.getElementById('menu-play'),
+    menuGarage: document.getElementById('menu-garage'),
+    menuCareer: document.getElementById('menu-career'),
+    menuSettings: document.getElementById('menu-settings'),
+    menuHome: document.getElementById('menu-home'),
     modeSelect: document.getElementById('mode-select'),
     transmission: document.getElementById('transmission'),
     camera: document.getElementById('camera'),
@@ -71,8 +76,9 @@
     ownerMode = false;
   }
   let profile = loadProfile();
-  let state = logic.createState(logic.CARS[0].id, 'checkpoint-race', profile.customization);
+  let state = logic.createState(logic.CARS[0].id, 'free-roam', profile.customization);
   let started = false;
+  let menuOpen = true;
   let lastTime = 0;
   let audio = null;
   let muted = false;
@@ -315,6 +321,27 @@
     updateAudio();
   }
 
+  function showMainMenu() {
+    menuOpen = true;
+    document.body.classList.add('menu-open');
+    resetInput();
+  }
+
+  function closeMainMenu(target) {
+    menuOpen = false;
+    document.body.classList.remove('menu-open');
+    if (target === 'garage') document.querySelector('.customization').scrollIntoView({ behavior: 'smooth' });
+    if (target === 'career') document.querySelector('.career-panel').scrollIntoView({ behavior: 'smooth' });
+    if (target === 'settings') document.querySelector('.settings-bar').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function startFromMenu() {
+    menuOpen = false;
+    document.body.classList.remove('menu-open');
+    ui.modeSelect.value = 'free-roam';
+    startGame();
+  }
+
   function startGame() {
     ensureAudio();
     const selectedId = prepareCarSelection(ui.carSelect.value || logic.CARS[0].id);
@@ -515,7 +542,7 @@
     state.weather = weather;
     state.timeOfDay = timeOfDay;
     state.photo = { zoom: photoZoom, fov: photoFov, orbit: photoOrbit };
-    if (started && !state.gameOver && !photoMode) {
+    if (started && !state.gameOver && !photoMode && !menuOpen) {
       const previousGear = state.gear;
       const previousDamage = state.damage;
       logic.updateState(state, input, dt);
@@ -639,6 +666,11 @@
     button.addEventListener('pointerleave', release);
   });
 
+  ui.menuPlay.addEventListener('click', startFromMenu);
+  ui.menuGarage.addEventListener('click', () => closeMainMenu('garage'));
+  ui.menuCareer.addEventListener('click', () => closeMainMenu('career'));
+  ui.menuSettings.addEventListener('click', () => closeMainMenu('settings'));
+  ui.menuHome.addEventListener('click', showMainMenu);
   ui.start.addEventListener('click', startGame);
   ui.modeSelect.addEventListener('change', () => {
     if (started) startGame();
