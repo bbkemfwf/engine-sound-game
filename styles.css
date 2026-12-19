@@ -70,6 +70,39 @@ canvas {
   background: #07150f;
 }
 
+.game-shell.off-road {
+  box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.75), 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: rgba(2, 6, 23, 0.62);
+  color: #f8fafc;
+  text-align: center;
+  pointer-events: none;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay strong {
+  font-size: clamp(2rem, 6vw, 4rem);
+  letter-spacing: -0.04em;
+}
+
+.overlay span {
+  color: #cbd5e1;
+  font-size: clamp(0.9rem, 2vw, 1.2rem);
+}
+
 .hud {
   position: absolute;
   top: 16px;
@@ -165,7 +198,8 @@ canvas {
   color: #fecaca;
 }
 
-.controls-bar {
+.controls-bar,
+.garage-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -174,7 +208,32 @@ canvas {
   background: #0f172a;
 }
 
+.garage-bar {
+  align-items: center;
+}
+
+.garage-bar label {
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.garage-bar select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #475569;
+  border-radius: 12px;
+  background: #1e293b;
+  color: #e2e8f0;
+  font: inherit;
+  font-weight: 800;
+}
+
 .controls-bar button,
+.garage-bar button,
 .touch-controls button {
   min-height: 44px;
   padding: 10px 16px;
@@ -187,6 +246,7 @@ canvas {
 }
 
 .controls-bar button:hover,
+.garage-bar button:hover,
 .touch-controls button:hover {
   border-color: #94a3b8;
   background: #334155;
