@@ -9,9 +9,10 @@
   const GEAR_MAX_SPEEDS = [0, 12, 22, 34, 48, 64, 82];
   const ROAD_HALF_WIDTH = 9;
   const CHECKPOINT_INTERVAL = 500;
-  const MODES = ['free-roam', 'time-trial', 'drift-challenge', 'speed-challenge', 'checkpoint-race'];
+  const MODES = ['free-roam', 'time-trial', 'drift-challenge', 'speed-challenge', 'checkpoint-race', 'drag-race'];
   const VehicleData = root.VehicleData || (typeof require === 'function' ? require('./vehicles.js') : null);
-  if (!VehicleData) throw new Error('Vehicle data failed to load');
+  const CareerData = root.CareerData || (typeof require === 'function' ? require('./career.js') : null);
+  if (!VehicleData || !CareerData) throw new Error('Game data failed to load');
   const CARS = VehicleData.VEHICLES;
   const SOUND_PROFILES = VehicleData.SOUND_PROFILES;
 
@@ -39,6 +40,7 @@
 
   function createProfile() {
     return {
+      ...CareerData.createCareerProfile(),
       points: 0,
       jetUnlocked: false,
       money: 500,
@@ -155,10 +157,12 @@
       'time-trial': 60,
       'drift-challenge': 60,
       'speed-challenge': 45,
-      'checkpoint-race': 45
+      'checkpoint-race': 45,
+      'drag-race': 30
     };
     return {
       carId: getCar(carId).id,
+      carClass: getCar(carId).class,
       mode: selectedMode,
       customization,
       progress: 0,
@@ -265,6 +269,8 @@
     state.messageTime = Math.max(0, state.messageTime - step);
     if (state.mode === 'time-trial' && state.progress >= 2000) {
       finishState(state, 'Time trial complete!', 300 + state.timeLeft * 10);
+    } else if (state.mode === 'drag-race' && state.progress >= 1000) {
+      finishState(state, 'Drag race complete!', Math.max(100, 1000 - state.timeLeft * 10));
     } else if (state.mode === 'speed-challenge' && state.speed >= car.maxSpeed * 0.85) {
       finishState(state, 'Speed challenge complete!', 400);
     } else if (state.mode === 'checkpoint-race' && state.checkpoints >= 5) {
@@ -303,6 +309,7 @@
     createState,
     shiftGear,
     toggleTransmission,
-    updateState
+    updateState,
+    ...CareerData
   };
 });

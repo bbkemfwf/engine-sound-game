@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ultimate Racing</title>
-    <link rel="stylesheet" href="styles.css?v=7">
+    <link rel="stylesheet" href="styles.css?v=8">
   </head>
   <body>
     <main class="app">
       <header class="hero">
-        <p class="eyebrow">Arcade audio driving · Build 7</p>
+        <p class="eyebrow">Arcade audio driving · Build 8</p>
         <h1>Ultimate Racing</h1>
         <p>Customize your vehicle, master the drift, and chase checkpoints in 3D.</p>
       </header>
@@ -74,8 +74,10 @@
             <option value="drift-challenge">Drift Challenge</option>
             <option value="speed-challenge">Speed Challenge</option>
             <option value="checkpoint-race" selected>Checkpoint Race</option>
+            <option value="drag-race">Drag Race</option>
           </select>
           <button id="camera" type="button">Camera: Chase</button>
+          <button id="photo-mode" type="button">Photo Mode</button>
           <button id="transmission" type="button">Transmission: Auto</button>
           <button id="mute" type="button" aria-pressed="false">Sound: On</button>
         </div>
@@ -99,6 +101,10 @@
             <option value="sunset">Sunset</option>
             <option value="night">Night</option>
           </select>
+          <label for="photo-zoom">Zoom <input id="photo-zoom" type="range" min="0.5" max="2" step="0.1" value="1"></label>
+          <label for="photo-fov">FOV <input id="photo-fov" type="range" min="30" max="90" value="60"></label>
+          <button id="photo-left" type="button">Rotate Left</button>
+          <button id="photo-right" type="button">Rotate Right</button>
         </div>
         <div class="touch-controls" aria-label="Touch controls">
           <div class="steering">
@@ -147,6 +153,30 @@
         </div>
         <p id="customization-status" role="status">Cosmetic changes are free. Upgrades cost money.</p>
       </section>
+      <section class="career-panel" aria-label="Driver career">
+        <h2>Driver Profile</h2>
+        <div class="stats-grid">
+          <div><span>Distance</span><strong id="stat-distance">0 m</strong></div>
+          <div><span>Driving Time</span><strong id="stat-time">0 s</strong></div>
+          <div><span>Races</span><strong id="stat-races">0</strong></div>
+          <div><span>Wins</span><strong id="stat-wins">0</strong></div>
+          <div><span>Cars Owned</span><strong id="stat-cars">1</strong></div>
+          <div><span>Discovery</span><strong id="stat-discovery">0%</strong></div>
+          <div><span>Achievements</span><strong id="stat-achievements">0%</strong></div>
+          <div><span>Reputation</span><strong id="stat-reputation">0</strong></div>
+        </div>
+        <button id="repair-car" type="button">Repair Current Car</button>
+        <div class="career-columns">
+          <section>
+            <h3>Daily & Weekly Challenges</h3>
+            <div id="challenge-list"></div>
+          </section>
+          <section>
+            <h3>Achievements</h3>
+            <div id="achievement-list"></div>
+          </section>
+        </div>
+      </section>
       <section class="help">
         <h2>Controls</h2>
         <ul>
@@ -163,10 +193,11 @@
         <p>Checkpoints award 100 points. The fighter jet costs 1,000 points. Rain reduces grip. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
-    <script src="vehicles.js?v=7"></script>
-    <script src="logic.js?v=7"></script>
-    <script src="renderer.js?v=7"></script>
-    <script src="software-renderer.js?v=7"></script>
-    <script src="game.js?v=7"></script>
+    <script src="vehicles.js?v=8"></script>
+    <script src="career.js?v=8"></script>
+    <script src="logic.js?v=8"></script>
+    <script src="renderer.js?v=8"></script>
+    <script src="software-renderer.js?v=8"></script>
+    <script src="game.js?v=8"></script>
   </body>
 </html>

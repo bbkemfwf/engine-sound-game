@@ -168,3 +168,62 @@ test('money purchases unlock regular vehicles', () => {
   assert.ok(profile.ownedVehicles.includes(car.id));
   assert.equal(logic.isCarUnlocked(car.id, false, profile), true);
 });
+
+test('discoveries award rewards and increase discovery percentage', () => {
+  const profile = logic.createProfile();
+  const found = logic.discoverLocations(profile, 500);
+  assert.equal(found.length, 1);
+  assert.ok(profile.discovered.includes('location-1'));
+  assert.ok(profile.money > 500);
+  assert.ok(logic.getDriverStats(profile).discoveryPercentage > 0);
+});
+
+test('achievements unlock and award rewards', () => {
+  const profile = logic.createProfile();
+  profile.distance = 100;
+  const unlocked = logic.checkAchievements(profile);
+  assert.ok(unlocked.some((achievement) => achievement.id === 'first-drive'));
+  assert.ok(profile.achievements.includes('first-drive'));
+  assert.ok(profile.money > 500);
+});
+
+test('rotating challenges can be completed and claimed', () => {
+  const profile = logic.createProfile();
+  const date = new Date('2026-01-01T00:00:00Z');
+  const initial = logic.getChallengeProgress(profile, date);
+  const item = initial.daily[0];
+  if (item.stat === 'distance') profile.distance += item.target;
+  if (item.stat === 'races') profile.races += item.target;
+  if (item.stat === 'cleanRaces') profile.cleanRaces += item.target;
+  if (item.stat === 'discovered') profile.discovered.push('test-location');
+  const updated = logic.getChallengeProgress(profile, date);
+  const challenge = updated.daily.find((entry) => entry.id === item.id);
+  assert.equal(challenge.complete, true);
+  const money = profile.money;
+  assert.equal(logic.claimChallenge(profile, item.id, date), true);
+  assert.ok(profile.money > money);
+});
+
+test('repairs cost money and clear vehicle damage', () => {
+  const profile = logic.createProfile();
+  profile.damage.comet = 50;
+  profile.money = 1000;
+  const result = logic.repairVehicle(profile, 'comet');
+  assert.equal(result.success, true);
+  assert.equal(result.cost, 500);
+  assert.equal(profile.money, 500);
+  assert.equal(profile.damage.comet, 0);
+});
+
+test('drag races finish and record career statistics', () => {
+  const state = logic.createState('comet', 'drag-race');
+  state.progress = 999;
+  state.speed = 20;
+  logic.updateState(state, { throttle: true }, 0.05);
+  assert.equal(state.gameOver, true);
+  const profile = logic.createProfile();
+  logic.recordRaceResult(profile, state);
+  assert.equal(profile.races, 1);
+  assert.equal(profile.dragWins, 1);
+  assert.notEqual(profile.bestDragTime, null);
+});

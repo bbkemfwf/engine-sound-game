@@ -371,12 +371,19 @@
         const orbit = Math.sin(now * 0.0003) * 4;
         eye = [carX + 7 + orbit, 4.2, carZ - 5];
         target = [carX, 0.8, carZ + 2];
+      } else if (cameraMode === 3) {
+        const photo = state.photo || {};
+        const zoom = photo.zoom || 1;
+        const orbit = (photo.orbit || 0) + now * 0.0002;
+        eye = [carX + Math.sin(orbit) * 8 * zoom, 3.2, carZ + Math.cos(orbit) * 8 * zoom];
+        target = [carX, 0.8, carZ];
       } else {
         eye = [carX, 3.4, carZ - 8];
         target = [carX, 1, carZ + 10];
       }
       const view = lookAt(eye, target, [0, 1, 0]);
-      const projection = perspective(Math.PI / 3, canvas.width / canvas.height, 0.1, 350);
+      const fov = cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
+      const projection = perspective(fov, canvas.width / canvas.height, 0.1, 350);
       const triangles = [];
       collectTriangles(buildWorldMesh(state), identity, view, projection, triangles);
       collectTriangles(cachedCarData, carModel(carX, 0, carZ, angle), view, projection, triangles);
