@@ -46,12 +46,17 @@ test('city driving uses world coordinates and keeps agents in bounds', () => {
   });
 });
 
-test('steering changes the city heading', () => {
-  const state = logic.createState('comet', 'free-roam');
-  city.createCityState(state);
-  state.speed = 20;
-  city.updateState(state, { right: true }, 1 / 60, logic);
-  assert.notEqual(state.city.heading, 0);
+test('D steers right and A steers left in the city', () => {
+  const rightState = logic.createState('comet', 'free-roam');
+  const leftState = logic.createState('comet', 'free-roam');
+  city.createCityState(rightState);
+  city.createCityState(leftState);
+  rightState.speed = 20;
+  leftState.speed = 20;
+  city.updateState(rightState, { right: true }, 1 / 60, logic);
+  city.updateState(leftState, { left: true }, 1 / 60, logic);
+  assert.ok(rightState.city.heading < 0);
+  assert.ok(leftState.city.heading > 0);
 });
 
 test('coordinate discoveries award each career location once', () => {
