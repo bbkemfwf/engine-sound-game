@@ -376,7 +376,7 @@
     const previousZ = city.z;
     const speedFactor = clamp(state.speed / 8, 0, 1);
     const grip = car.grip * (handbrake ? 0.55 : 1) * (state.offRoad ? 0.65 : 1) * (state.weather === 'rain' ? 0.75 : 1);
-    city.heading += steer * (0.35 + state.speed * 0.018) * car.handling * grip * speedFactor * (handbrake ? 1.45 : 1) * step;
+    city.heading -= steer * (0.35 + state.speed * 0.018) * car.handling * grip * speedFactor * (handbrake ? 1.45 : 1) * step;
     city.x += Math.sin(city.heading) * state.speed * step;
     city.z += Math.cos(city.heading) * state.speed * step;
     if (city.x < 10 || city.x > CITY_SIZE - 10 || city.z < 10 || city.z > CITY_SIZE - 10) {
