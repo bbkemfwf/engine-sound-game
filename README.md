@@ -1,10 +1,10 @@
 # Engine Sound Game
 
-An original browser-based arcade driving game inspired by engine sound simulators. It uses a dependency-free WebGL 3D renderer with styled cars, lighting, fog, checkpoint gates, automatic or manual gears, and synthesized Web Audio engine sound.
+An original browser-based arcade driving game inspired by engine sound simulators. It uses dependency-free 3D rendering with styled cars, lighting, fog, checkpoint gates, automatic or manual gears, and synthesized Web Audio engine sound. WebGL is used when available, with a software 3D renderer for browsers that block it.
 
 ## Play
 
-Open `index.html` in a modern browser with WebGL enabled, or serve the folder locally:
+Open `index.html` in a modern browser, or serve the folder locally:
 
 ```bash
 python3 -m http.server 8000
