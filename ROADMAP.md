@@ -22,12 +22,15 @@ Implemented in this branch:
 - Procedural roadside scenery and day, sunset, night, rain, and fog presentation.
 - Car-specific engine audio, gear-shift sounds, collision sounds, and tyre screech.
 - Expanded HUD, garage, settings, and customization interface.
+- Persistent driver statistics, 25 discoverable locations, achievements, rotating daily/weekly challenges, repair costs, and photography mode with orbit, zoom, and FOV controls.
+- Standalone Drag Race time attack with personal best tracking.
 
 ## Phase 2 — Environment and renderer expansion
 
 - Share geometry and matrix utilities between renderers to reduce duplication.
 - Replace procedural body plans with hand-crafted high-detail models for featured vehicles.
-- Add connected open-world districts, traffic, AI opponents, and a minimap.
+- Add connected open-world districts, AI highway traffic, traffic lights, and a minimap.
+- Add drag championships, detailed cockpits, garage empire themes, world events, and advanced damage visuals.
 - Add advanced reflections, dynamic shadows, particles, and level-of-detail rendering.
 - Add controller support and additional accessibility settings.
 

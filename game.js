@@ -22,6 +22,22 @@
     modeSelect: document.getElementById('mode-select'),
     transmission: document.getElementById('transmission'),
     camera: document.getElementById('camera'),
+    photoMode: document.getElementById('photo-mode'),
+    photoZoom: document.getElementById('photo-zoom'),
+    photoFov: document.getElementById('photo-fov'),
+    photoLeft: document.getElementById('photo-left'),
+    photoRight: document.getElementById('photo-right'),
+    repairCar: document.getElementById('repair-car'),
+    statDistance: document.getElementById('stat-distance'),
+    statTime: document.getElementById('stat-time'),
+    statRaces: document.getElementById('stat-races'),
+    statWins: document.getElementById('stat-wins'),
+    statCars: document.getElementById('stat-cars'),
+    statDiscovery: document.getElementById('stat-discovery'),
+    statAchievements: document.getElementById('stat-achievements'),
+    statReputation: document.getElementById('stat-reputation'),
+    challengeList: document.getElementById('challenge-list'),
+    achievementList: document.getElementById('achievement-list'),
     mute: document.getElementById('mute'),
     carSelect: document.getElementById('car-select'),
     owner: document.getElementById('owner'),
@@ -61,6 +77,11 @@
   let audio = null;
   let muted = false;
   let cameraMode = 0;
+  let photoMode = false;
+  let photoZoom = 1;
+  let photoFov = 60;
+  let photoOrbit = 0;
+  let lastCareerRender = 0;
   let weather = 'clear';
   let timeOfDay = 'day';
   let lastCheckpoints = 0;
@@ -106,6 +127,12 @@
         level: Number.isFinite(saved.level) ? Math.max(1, saved.level) : base.level,
         ownedVehicles: Array.isArray(saved.ownedVehicles) ? Array.from(new Set([base.ownedVehicles[0], ...saved.ownedVehicles])) : base.ownedVehicles,
         carPaints: { ...base.carPaints, ...(saved.carPaints || {}) },
+        discovered: Array.isArray(saved.discovered) ? saved.discovered : base.discovered,
+        achievements: Array.isArray(saved.achievements) ? saved.achievements : base.achievements,
+        challengeClaims: Array.isArray(saved.challengeClaims) ? saved.challengeClaims : base.challengeClaims,
+        damage: saved.damage && typeof saved.damage === 'object' ? saved.damage : base.damage,
+        dailyBaselines: { ...base.dailyBaselines, ...(saved.dailyBaselines || {}) },
+        weeklyBaselines: { ...base.weeklyBaselines, ...(saved.weeklyBaselines || {}) },
         customization: { ...base.customization, ...(saved.customization || {}) }
       };
     } catch (error) {
@@ -371,6 +398,48 @@
     });
   }
 
+  function renderCareerPanels() {
+    const stats = logic.getDriverStats(profile);
+    ui.statDistance.textContent = `${stats.distance} m`;
+    ui.statTime.textContent = `${stats.drivingTime} s`;
+    ui.statRaces.textContent = stats.races;
+    ui.statWins.textContent = stats.wins;
+    ui.statCars.textContent = stats.carsOwned;
+    ui.statDiscovery.textContent = `${stats.discoveryPercentage}%`;
+    ui.statAchievements.textContent = `${stats.achievementPercentage}%`;
+    ui.statReputation.textContent = stats.reputation;
+    const progress = logic.getChallengeProgress(profile, new Date());
+    ui.challengeList.innerHTML = '';
+    [...progress.daily, ...progress.weekly].forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'challenge-item';
+      row.textContent = `${item.name}: ${Math.min(item.current, item.target)}/${item.target} · $${item.reward}`;
+      if (item.complete && !item.claimed) {
+        const button = document.createElement('button');
+        button.className = 'challenge-claim';
+        button.textContent = 'Claim';
+        button.addEventListener('click', () => {
+          if (logic.claimChallenge(profile, item.id, new Date())) {
+            customizationMessage = `Claimed ${item.name}`;
+            saveProfile();
+            renderCareerPanels();
+            updateUI();
+          }
+        });
+        row.appendChild(button);
+      }
+      ui.challengeList.appendChild(row);
+    });
+    ui.achievementList.innerHTML = '';
+    logic.ACHIEVEMENTS.forEach((achievement) => {
+      const row = document.createElement('div');
+      row.className = 'achievement-item';
+      const unlocked = profile.achievements.includes(achievement.id);
+      row.textContent = `${unlocked ? '✓' : '○'} ${achievement.name} — ${achievement.description} ($${achievement.reward})`;
+      ui.achievementList.appendChild(row);
+    });
+  }
+
   function updateUI() {
     ui.speed.textContent = Math.round(state.speed * 3.6);
     ui.gear.textContent = state.gear;
@@ -387,6 +456,11 @@
     ui.modeSelect.value = state.mode;
     ui.transmission.textContent = `Transmission: ${state.automatic ? 'Auto' : 'Manual'}`;
     ui.camera.textContent = `Camera: ${CAMERA_MODES[cameraMode]}`;
+    ui.photoMode.textContent = photoMode ? 'Exit Photo' : 'Photo Mode';
+    ui.gameShell.classList.toggle('photo-mode', photoMode);
+    [ui.photoZoom, ui.photoFov, ui.photoLeft, ui.photoRight].forEach((control) => {
+      control.disabled = !photoMode;
+    });
     ui.mute.textContent = `Sound: ${muted ? 'Off' : 'On'}`;
     ui.mute.setAttribute('aria-pressed', String(muted));
     ui.owner.textContent = `Owner unlock: ${ownerMode ? 'On' : 'Off'}`;
@@ -426,7 +500,8 @@
         'time-trial': 'Reach 2000m before time runs out',
         'drift-challenge': 'Hold Space + steer to drift',
         'speed-challenge': 'Reach 85% of top speed',
-        'checkpoint-race': 'Pass 5 checkpoints'
+        'checkpoint-race': 'Pass 5 checkpoints',
+        'drag-race': 'Reach 1000m first'
       };
       message = state.offRoad ? 'Off road! Steer back onto the track' : hints[state.mode] || 'Find the next checkpoint';
     }
@@ -439,10 +514,22 @@
     lastTime = now;
     state.weather = weather;
     state.timeOfDay = timeOfDay;
-    if (started && !state.gameOver) {
+    state.photo = { zoom: photoZoom, fov: photoFov, orbit: photoOrbit };
+    if (started && !state.gameOver && !photoMode) {
       const previousGear = state.gear;
       const previousDamage = state.damage;
       logic.updateState(state, input, dt);
+      logic.recordDrive(profile, state, dt);
+      const discovered = logic.discoverLocations(profile, state.progress);
+      if (discovered.length) {
+        customizationMessage = `Discovered ${discovered[0].name}`;
+        saveProfile();
+      }
+      const unlocked = logic.checkAchievements(profile);
+      if (unlocked.length) {
+        customizationMessage = `Achievement: ${unlocked[0].name}`;
+        saveProfile();
+      }
       if (state.checkpoints > lastCheckpoints) {
         const earned = state.checkpoints - lastCheckpoints;
         lastCheckpoints = state.checkpoints;
@@ -454,12 +541,18 @@
     }
     if (started && state.gameOver && !state.rewardClaimed) {
       state.rewardClaimed = true;
+      logic.recordRaceResult(profile, state);
       if (state.reward > 0) logic.claimReward(profile, state.reward);
+      logic.checkAchievements(profile);
       saveProfile();
     }
     updateAudio();
-    renderer.render(state, input, cameraMode, now);
+    renderer.render(state, input, photoMode ? 3 : cameraMode, now);
     updateUI();
+    if (now - lastCareerRender > 500) {
+      lastCareerRender = now;
+      renderCareerPanels();
+    }
     requestAnimationFrame(frame);
   }
 
@@ -476,6 +569,16 @@
   };
 
   window.addEventListener('keydown', (event) => {
+    if (photoMode && (event.code === 'KeyA' || event.code === 'ArrowLeft')) {
+      photoOrbit -= 0.2;
+      event.preventDefault();
+      return;
+    }
+    if (photoMode && (event.code === 'KeyD' || event.code === 'ArrowRight')) {
+      photoOrbit += 0.2;
+      event.preventDefault();
+      return;
+    }
     const control = keyMap[event.code];
     if (control) {
       input[control] = true;
@@ -549,6 +652,37 @@
     ensureAudio();
   });
   ui.camera.addEventListener('click', cycleCamera);
+  ui.photoMode.addEventListener('click', () => {
+    photoMode = !photoMode;
+    if (photoMode) {
+      resetInput();
+      state.speed = 0;
+    }
+    updateUI();
+  });
+  ui.photoZoom.addEventListener('input', (event) => {
+    photoZoom = Number(event.target.value);
+  });
+  ui.photoFov.addEventListener('input', (event) => {
+    photoFov = Number(event.target.value);
+  });
+  ui.photoLeft.addEventListener('click', () => {
+    photoOrbit -= 0.4;
+  });
+  ui.photoRight.addEventListener('click', () => {
+    photoOrbit += 0.4;
+  });
+  ui.repairCar.addEventListener('click', () => {
+    const result = logic.repairVehicle(profile, state.carId);
+    if (result.success) {
+      state.damage = 0;
+      customizationMessage = `Repaired for $${result.cost}`;
+    } else {
+      customizationMessage = result.cost ? `Need $${result.cost} for repairs` : 'No damage to repair';
+    }
+    saveProfile();
+    updateUI();
+  });
   ui.mute.addEventListener('click', toggleMute);
   ui.owner.addEventListener('click', toggleOwnerMode);
   ui.buyCar.addEventListener('click', buyCar);
@@ -580,5 +714,6 @@
   state = logic.createState(initialId, ui.modeSelect.value, profile.customization);
   syncCustomizationUI();
   updateUI();
+  renderCareerPanels();
   requestAnimationFrame(frame);
 })();

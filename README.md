@@ -28,6 +28,12 @@ The garage contains 94 vehicles across hypercars, supercars, JDM, muscle, luxury
 
 Races award money and XP. Money, XP, driver level, points, unlocks, and customization are saved in your browser profile. The fighter jet costs 1,000 checkpoint points. **Owner unlock** remains a local cheat that unlocks everything on this device and is not GitHub authentication.
 
+## Career, discoveries, and photography
+
+The driver profile tracks distance, driving time, races, wins, drag victories, best times, vehicles owned, favourite car, highest class, reputation, discoveries, and achievement completion. Twenty-five hidden locations award money and XP as you drive past them. Achievements and rotating daily/weekly challenges provide additional rewards and can be claimed from the career panel. Damage can be repaired with in-game money.
+
+Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view, hide the HUD, and change weather or time of day. Drag Race is also available as a standalone time attack mode.
+
 ## Controls
 
 - **W / Up arrow:** throttle
