@@ -196,6 +196,16 @@
           [x1 + halfRoad, 0, nextDistance],
           [0.32, 0.36, 0.42]
         );
+        const marker = Math.floor(distance / 40);
+        if (marker % 2 === 0) {
+          const zone = ((Math.floor(distance / 1000) % 4) + 4) % 4;
+          const side = marker % 4 === 0 ? -1 : 1;
+          const sceneryX = x0 + side * (halfRoad + 8 + (marker % 5) * 3);
+          const height = zone === 0 ? 10 + (marker % 4) * 4 : zone === 1 ? 4 + (marker % 3) * 2 : zone === 2 ? 8 + (marker % 5) * 3 : 6 + (marker % 4) * 2;
+          const sceneryWidth = zone === 0 ? 6 : zone === 1 ? 2.5 : 4;
+          const sceneryColor = zone === 0 ? [0.18, 0.2, 0.26] : zone === 1 ? [0.08, 0.3, 0.16] : zone === 2 ? [0.32, 0.32, 0.36] : [0.22, 0.22, 0.25];
+          addBox(data, [sceneryX, height / 2, distance], [sceneryWidth, height, sceneryWidth], sceneryColor);
+        }
       }
       const checkpoint = state.nextCheckpoint;
       if (checkpoint > progress - 40 && checkpoint < progress + 200) {
@@ -208,13 +218,16 @@
       return data;
     }
 
-    function buildCarMesh(car) {
+    function buildCarMesh(car, customization) {
       const data = emptyData();
       const width = car.width;
       const length = car.length;
-      const body = car.color;
+      const settings = customization || logic.createCustomization();
+      const body = logic.hexToRgb(settings.paint, car.color).map((channel) => Math.min(1, channel * (settings.finish === 'matte' ? 0.72 : 1.08)));
       const dark = [0.03, 0.035, 0.05];
       const glass = [0.04, 0.12, 0.2];
+      const rimColor = settings.rims === 'chrome' ? [0.8, 0.8, 0.85] : settings.rims === 'black' ? [0.05, 0.05, 0.06] : [0.35, 0.35, 0.4];
+      const wheelSize = settings.rims === 'large' ? 0.75 : 0.65;
       if (car.type === 'jet') {
         addBox(data, [0, 0.04, 0], [width * 2.8, 0.05, length * 1.1], [0.01, 0.015, 0.02]);
         addBox(data, [0, 0.8, 0], [0.8, 0.6, length], body);
@@ -227,28 +240,61 @@
         addBox(data, [0.45, 0.65, -length * 0.4], [0.35, 0.35, length * 0.18], dark);
         return data;
       }
-      addBox(data, [0, 0.04, 0], [width * 1.15, 0.05, length * 1.08], [0.01, 0.015, 0.02]);
-      addBox(data, [0, 0.65, 0], [width, 0.65, length], body);
-      addBox(data, [0, 1.12, -length * 0.08], [width * 0.78, 0.5, length * 0.42], glass);
-      addBox(data, [0, 1.4, -length * 0.08], [width * 0.82, 0.12, length * 0.44], body);
-      const wheelX = width / 2 + 0.08;
-      const wheelZ = length * 0.32;
+      const model = car.model || {};
+      const bodyWidth = model.width || width;
+      const bodyLength = model.length || length;
+      const bodyHeight = model.bodyHeight || 0.65;
+      const rideHeight = model.rideHeight || 0;
+      const bodyY = 0.65 + rideHeight;
+      const cabinWidth = model.cabinWidth || bodyWidth * 0.78;
+      const cabinLength = model.cabinLength || bodyLength * 0.42;
+      const cabinHeight = model.cabinHeight || 0.5;
+      const cabinOffset = model.cabinOffset ?? -bodyLength * 0.08;
+      const actualWheelSize = (model.wheelSize || wheelSize) + (settings.rims === 'large' ? 0.1 : 0);
+      addBox(data, [0, 0.04, 0], [bodyWidth * 1.15, 0.05, bodyLength * 1.08], [0.01, 0.015, 0.02]);
+      addBox(data, [0, bodyY, 0], [bodyWidth, bodyHeight, bodyLength], body);
+      const cabinY = bodyY + bodyHeight / 2 + cabinHeight / 2;
+      addBox(data, [0, cabinY, cabinOffset], [cabinWidth, cabinHeight, cabinLength], glass);
+      addBox(data, [0, cabinY + cabinHeight / 2 + 0.06, cabinOffset], [cabinWidth * 1.05, 0.12, cabinLength * 1.05], body);
+      const wheelX = bodyWidth / 2 + 0.08 + (model.widebody ? 0.15 : 0);
+      const wheelZ = bodyLength * 0.32;
       [
         [-wheelX, wheelZ],
         [wheelX, wheelZ],
         [-wheelX, -wheelZ],
         [wheelX, -wheelZ]
-      ].forEach(([x, z]) => addBox(data, [x, 0.35, z], [0.28, 0.65, 0.65], dark));
-      const lightY = 0.72;
-      const lightZ = length / 2 + 0.04;
-      addBox(data, [-width * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
-      addBox(data, [width * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
-      addBox(data, [-width * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
-      addBox(data, [width * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
-      if (car.spoiler) {
-        addBox(data, [0, 1.15, -length * 0.42], [width * 0.9, 0.12, 0.35], body);
-        addBox(data, [-width * 0.35, 0.95, -length * 0.42], [0.12, 0.45, 0.12], dark);
-        addBox(data, [width * 0.35, 0.95, -length * 0.42], [0.12, 0.45, 0.12], dark);
+      ].forEach(([x, z]) => addBox(data, [x, 0.35 + rideHeight, z], [0.28, actualWheelSize, actualWheelSize], rimColor));
+      const lightY = bodyY + 0.07;
+      const lightZ = bodyLength / 2 + 0.04;
+      addBox(data, [-bodyWidth * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
+      addBox(data, [bodyWidth * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
+      addBox(data, [-bodyWidth * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
+      addBox(data, [bodyWidth * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
+      if (model.roofScoop) {
+        addBox(data, [0, cabinY + cabinHeight / 2 + 0.18, cabinOffset - bodyLength * 0.1], [bodyWidth * 0.35, 0.18, bodyLength * 0.18], dark);
+      }
+      if (model.widebody) {
+        addBox(data, [-bodyWidth * 0.52, bodyY - 0.1, 0], [0.18, 0.25, bodyLength * 0.75], body);
+        addBox(data, [bodyWidth * 0.52, bodyY - 0.1, 0], [0.18, 0.25, bodyLength * 0.75], body);
+      }
+      if (model.fins) {
+        addBox(data, [-bodyWidth * 0.35, bodyY + bodyHeight / 2 + 0.25, -bodyLength * 0.42], [0.08, 0.5, 0.3], body);
+        addBox(data, [bodyWidth * 0.35, bodyY + bodyHeight / 2 + 0.25, -bodyLength * 0.42], [0.08, 0.5, 0.3], body);
+      }
+      if (car.spoiler || settings.spoiler || (model.wing || 0) > 0.2) {
+        const wingY = bodyY + bodyHeight / 2 + 0.5 + (model.wing || 0);
+        addBox(data, [0, wingY, -bodyLength * 0.42], [bodyWidth * 0.9, 0.12, 0.35], body);
+        addBox(data, [-bodyWidth * 0.35, wingY - 0.2, -bodyLength * 0.42], [0.12, 0.45, 0.12], dark);
+        addBox(data, [bodyWidth * 0.35, wingY - 0.2, -bodyLength * 0.42], [0.12, 0.45, 0.12], dark);
+      }
+      if (settings.bodyKit === 'race') {
+        addBox(data, [0, 0.35 + rideHeight, bodyLength * 0.48], [bodyWidth * 0.95, 0.12, 0.25], dark);
+        addBox(data, [-bodyWidth * 0.48, 0.35 + rideHeight, 0], [0.12, 0.18, bodyLength * 0.7], dark);
+        addBox(data, [bodyWidth * 0.48, 0.35 + rideHeight, 0], [0.12, 0.18, bodyLength * 0.7], dark);
+      }
+      if (settings.bodyKit === 'wide') {
+        addBox(data, [-bodyWidth * 0.52, 0.55 + rideHeight, 0], [0.18, 0.35, bodyLength * 0.75], body);
+        addBox(data, [bodyWidth * 0.52, 0.55 + rideHeight, 0], [0.18, 0.35, bodyLength * 0.75], body);
       }
       return data;
     }
@@ -301,14 +347,16 @@
     }
 
     const identity = identityMatrix();
-    let cachedCarId = null;
+    let cachedCarKey = null;
     let cachedCarData = null;
 
     function render(state, input, cameraMode, now) {
       const car = logic.getCar(state.carId);
-      if (cachedCarId !== car.id) {
-        cachedCarData = buildCarMesh(car);
-        cachedCarId = car.id;
+      const customization = state.customization || logic.createCustomization();
+      const carKey = `${car.id}:${JSON.stringify(customization)}`;
+      if (cachedCarKey !== carKey) {
+        cachedCarData = buildCarMesh(car, customization);
+        cachedCarKey = carKey;
       }
       const carX = -logic.curveAt(state.progress) - state.lateral;
       const carZ = state.progress;
@@ -332,9 +380,15 @@
       const triangles = [];
       collectTriangles(buildWorldMesh(state), identity, view, projection, triangles);
       collectTriangles(cachedCarData, carModel(carX, 0, carZ, angle), view, projection, triangles);
+      const palettes = {
+        day: ['#07121f', '#0f2740'],
+        sunset: ['#2b1220', '#6b2d3a'],
+        night: ['#020617', '#07121f']
+      };
+      const palette = palettes[state.timeOfDay] || palettes.day;
       const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      gradient.addColorStop(0, '#07121f');
-      gradient.addColorStop(1, '#0f2740');
+      gradient.addColorStop(0, palette[0]);
+      gradient.addColorStop(1, palette[1]);
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       triangles.sort((a, b) => b.depth - a.depth);

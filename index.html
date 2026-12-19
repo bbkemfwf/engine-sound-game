@@ -3,21 +3,22 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Engine Sound Game</title>
-    <link rel="stylesheet" href="styles.css?v=5">
+    <title>Ultimate Racing</title>
+    <link rel="stylesheet" href="styles.css?v=7">
   </head>
   <body>
     <main class="app">
       <header class="hero">
-        <p class="eyebrow">Arcade audio driving · Build 5</p>
-        <h1>Engine Sound Game</h1>
-        <p>Choose your car, chase checkpoints, and make the engine sing in 3D.</p>
+        <p class="eyebrow">Arcade audio driving · Build 7</p>
+        <h1>Ultimate Racing</h1>
+        <p>Customize your vehicle, master the drift, and chase checkpoints in 3D.</p>
       </header>
-      <section id="game-shell" class="game-shell" aria-label="Engine Sound Game">
+      <section id="game-shell" class="game-shell" aria-label="Ultimate Racing">
         <canvas id="game" width="960" height="600" aria-label="3D racing game"></canvas>
+        <div class="weather-overlay" aria-hidden="true"></div>
         <div id="overlay" class="overlay">
-          <strong id="overlay-title">ENGINE SOUND GAME</strong>
-          <span id="overlay-subtitle">Press Start engine or Enter to drive</span>
+          <strong id="overlay-title">ULTIMATE RACING</strong>
+          <span id="overlay-subtitle">Choose a mode and press Start</span>
         </div>
         <div class="hud" aria-live="off">
           <div class="stat">
@@ -46,19 +47,58 @@
             <span>Points</span>
             <strong id="points">0</strong>
           </div>
+          <div class="stat">
+            <span>Money</span>
+            <strong id="money">$500</strong>
+          </div>
+          <div class="stat">
+            <span>Level</span>
+            <strong id="level">1</strong>
+          </div>
+          <div class="stat">
+            <span>Drift</span>
+            <strong id="drift">0</strong>
+          </div>
+          <div class="stat">
+            <span>Damage</span>
+            <strong id="damage">0%</strong>
+          </div>
         </div>
-        <div id="message" class="message" role="status">Press Start engine to begin</div>
+        <div id="message" class="message" role="status">Choose a mode and press Start</div>
         <div class="controls-bar">
           <button id="start" class="primary" type="button">Start engine</button>
-          <button id="transmission" type="button">Transmission: Auto</button>
+          <label for="mode-select">Mode</label>
+          <select id="mode-select" aria-label="Game mode">
+            <option value="free-roam">Free Roam</option>
+            <option value="time-trial">Time Trial</option>
+            <option value="drift-challenge">Drift Challenge</option>
+            <option value="speed-challenge">Speed Challenge</option>
+            <option value="checkpoint-race" selected>Checkpoint Race</option>
+          </select>
           <button id="camera" type="button">Camera: Chase</button>
+          <button id="transmission" type="button">Transmission: Auto</button>
           <button id="mute" type="button" aria-pressed="false">Sound: On</button>
         </div>
         <div class="garage-bar">
           <label for="car-select">Car</label>
           <select id="car-select" aria-label="Select car"></select>
           <button id="owner" type="button" aria-pressed="false">Owner unlock: Off</button>
+          <button id="buy-car" type="button">Buy Car</button>
           <button id="jet" type="button">Unlock Jet: 0/1000 pts</button>
+        </div>
+        <div class="settings-bar">
+          <label for="weather-select">Weather</label>
+          <select id="weather-select" aria-label="Weather">
+            <option value="clear" selected>Clear</option>
+            <option value="rain">Rain</option>
+            <option value="fog">Fog</option>
+          </select>
+          <label for="time-select">Time</label>
+          <select id="time-select" aria-label="Time of day">
+            <option value="day" selected>Day</option>
+            <option value="sunset">Sunset</option>
+            <option value="night">Night</option>
+          </select>
         </div>
         <div class="touch-controls" aria-label="Touch controls">
           <div class="steering">
@@ -66,10 +106,46 @@
             <button data-control="right" aria-label="Steer right" type="button">→</button>
           </div>
           <div class="pedals">
+            <button data-control="handbrake" class="handbrake" aria-label="Handbrake" type="button">Handbrake</button>
             <button data-control="brake" aria-label="Brake" type="button">Brake</button>
             <button data-control="throttle" class="throttle" aria-label="Throttle" type="button">Throttle</button>
           </div>
         </div>
+      </section>
+      <section class="customization" aria-label="Car customization">
+        <h2>Garage & Customization</h2>
+        <div class="custom-grid">
+          <label for="paint">Paint <input id="paint" type="color" value="#f97316"></label>
+          <label for="finish">Finish
+            <select id="finish">
+              <option value="metallic">Metallic</option>
+              <option value="matte">Matte</option>
+            </select>
+          </label>
+          <label for="rims">Rims
+            <select id="rims">
+              <option value="sport">Sport</option>
+              <option value="chrome">Chrome</option>
+              <option value="black">Black</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label for="body-kit">Body kit
+            <select id="body-kit">
+              <option value="stock">Stock</option>
+              <option value="race">Race</option>
+              <option value="wide">Wide</option>
+            </select>
+          </label>
+          <label class="check" for="spoiler"><input id="spoiler" type="checkbox"> Spoiler</label>
+        </div>
+        <div class="upgrade-grid">
+          <button id="upgrade-engine" type="button">Engine</button>
+          <button id="upgrade-brakes" type="button">Brakes</button>
+          <button id="upgrade-suspension" type="button">Suspension</button>
+          <button id="upgrade-tyres" type="button">Tyres</button>
+        </div>
+        <p id="customization-status" role="status">Cosmetic changes are free. Upgrades cost money.</p>
       </section>
       <section class="help">
         <h2>Controls</h2>
@@ -77,18 +153,20 @@
           <li><kbd>W</kbd> or <kbd>↑</kbd> throttle</li>
           <li><kbd>S</kbd> or <kbd>↓</kbd> brake</li>
           <li><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> steer</li>
+          <li><kbd>Space</kbd> handbrake and drift</li>
           <li><kbd>C</kbd> switch chase, hood, and cinematic cameras</li>
           <li><kbd>X</kbd> toggle automatic/manual transmission</li>
           <li><kbd>Shift</kbd> upshift and <kbd>Ctrl</kbd> downshift in manual mode</li>
           <li><kbd>M</kbd> mute or unmute</li>
           <li><kbd>Enter</kbd> start or restart</li>
         </ul>
-        <p>Checkpoints add 15 seconds and 100 points. Leaving the road slows you down and drains time faster. The fighter jet costs 1,000 points. Owner unlock is a local mode that unlocks everything on this device.</p>
+        <p>Checkpoints award 100 points. The fighter jet costs 1,000 points. Rain reduces grip. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
-    <script src="logic.js?v=5"></script>
-    <script src="renderer.js?v=5"></script>
-    <script src="software-renderer.js?v=5"></script>
-    <script src="game.js?v=5"></script>
+    <script src="vehicles.js?v=7"></script>
+    <script src="logic.js?v=7"></script>
+    <script src="renderer.js?v=7"></script>
+    <script src="software-renderer.js?v=7"></script>
+    <script src="game.js?v=7"></script>
   </body>
 </html>
