@@ -261,6 +261,25 @@
       faces.forEach((face) => addQuad(data, face[0], face[1], face[2], face[3], color));
     }
 
+    function addCylinder(data, center, radius, length, segments, color) {
+      const x = center[0];
+      const y = center[1];
+      const z = center[2];
+      const x0 = x - length / 2;
+      const x1 = x + length / 2;
+      for (let index = 0; index < segments; index += 1) {
+        const angle0 = (index / segments) * Math.PI * 2;
+        const angle1 = ((index + 1) / segments) * Math.PI * 2;
+        const y0 = y + Math.sin(angle0) * radius;
+        const z0 = z + Math.cos(angle0) * radius;
+        const y1 = y + Math.sin(angle1) * radius;
+        const z1 = z + Math.cos(angle1) * radius;
+        addQuad(data, [x0, y0, z0], [x1, y0, z0], [x1, y1, z1], [x0, y1, z1], color);
+        addTriangle(data, [x0, y, z], [x0, y0, z0], [x0, y1, z1], color);
+        addTriangle(data, [x1, y, z], [x1, y1, z1], [x1, y0, z0], color);
+      }
+    }
+
     function buildWorldMesh(state) {
       const data = emptyData();
       const progress = state.progress;
@@ -374,7 +393,7 @@
       return data;
     }
 
-    function buildCarMesh(car, customization) {
+    function buildCarMesh(car, customization, state) {
       const data = emptyData();
       const width = car.width;
       const length = car.length;
@@ -394,6 +413,14 @@
         addBox(data, [0, 1.35, -length * 0.35], [0.12, 0.8, length * 0.12], body);
         addBox(data, [-0.45, 0.65, -length * 0.4], [0.35, 0.35, length * 0.18], dark);
         addBox(data, [0.45, 0.65, -length * 0.4], [0.35, 0.35, length * 0.18], dark);
+        if (!state || state.landingGear !== false) {
+          addBox(data, [-0.45, 0.45, length * 0.25], [0.12, 0.6, 0.12], dark);
+          addBox(data, [0.45, 0.45, length * 0.25], [0.12, 0.6, 0.12], dark);
+          addCylinder(data, [-0.45, 0.18, length * 0.25], 0.18, 0.16, 10, dark);
+          addCylinder(data, [0.45, 0.18, length * 0.25], 0.18, 0.16, 10, dark);
+          addBox(data, [0, 0.45, -length * 0.35], [0.12, 0.6, 0.12], dark);
+          addCylinder(data, [0, 0.18, -length * 0.35], 0.16, 0.14, 10, dark);
+        }
         return data;
       }
       const model = car.model || {};
@@ -419,7 +446,10 @@
         [wheelX, wheelZ],
         [-wheelX, -wheelZ],
         [wheelX, -wheelZ]
-      ].forEach(([x, z]) => addBox(data, [x, 0.35 + rideHeight, z], [0.28, actualWheelSize, actualWheelSize], rimColor));
+      ].forEach(([x, z]) => {
+        addCylinder(data, [x, 0.35 + rideHeight, z], actualWheelSize, 0.32, 12, [0.025, 0.025, 0.03]);
+        addCylinder(data, [x, 0.35 + rideHeight, z], actualWheelSize * 0.58, 0.34, 12, rimColor);
+      });
       const lightY = bodyY + 0.07;
       const lightZ = bodyLength / 2 + 0.04;
       addBox(data, [-bodyWidth * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
@@ -485,9 +515,9 @@
     function render(state, input, cameraMode, now) {
       const car = logic.getCar(state.carId);
       const customization = state.customization || logic.createCustomization();
-      const carKey = `${car.id}:${JSON.stringify(customization)}`;
+      const carKey = `${car.id}:${JSON.stringify(customization)}:${state.landingGear ? 1 : 0}`;
       if (renderedCarKey !== carKey) {
-        updateMesh(carMesh, buildCarMesh(car, customization));
+        updateMesh(carMesh, buildCarMesh(car, customization, state));
         renderedCarKey = carKey;
       }
       const cityEngine = window.CityEngine;
@@ -495,6 +525,7 @@
       updateMesh(worldMesh, cityCamera ? cityEngine.buildWorldMesh(state) : buildWorldMesh(state));
       const carX = cityCamera ? cityCamera.carX : (state.mode === 'free-roam' ? 0 : -logic.curveAt(state.progress)) - state.lateral;
       const carZ = cityCamera ? cityCamera.carZ : state.progress;
+      const altitude = state.altitude || 0;
       const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
       const angle = cityCamera ? cityCamera.angle : -steer * 0.12 - state.lateralVelocity * 0.025;
       let eye = cityCamera ? cityCamera.eye : null;
@@ -517,6 +548,10 @@
           eye = [carX, 3.4, carZ - 8];
           target = [carX, 1, carZ + 10];
         }
+      }
+      if (altitude) {
+        eye[1] += altitude;
+        target[1] += altitude;
       }
       const palettes = {
         day: { sky: [0.12, 0.2, 0.32], light: [0.95, 0.9, 0.78], ambient: [0.32, 0.38, 0.48], reflection: [0.35, 0.55, 0.8], fog: [0.12, 0.18, 0.26] },
@@ -545,7 +580,7 @@
       gl.uniformMatrix4fv(uniforms.model, false, identity);
       drawMesh(worldMesh);
       gl.uniform1f(uniforms.vehicle, 1);
-      gl.uniformMatrix4fv(uniforms.model, false, carModel(carX, 0, carZ, angle));
+      gl.uniformMatrix4fv(uniforms.model, false, carModel(carX, altitude, carZ, angle));
       drawMesh(carMesh);
     }
 

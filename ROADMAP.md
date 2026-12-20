@@ -28,6 +28,12 @@ Implemented in this branch:
 - Opening main menu with Play, Garage, Career, and Settings actions.
 - Free Roam City with a 10 km × 10 km coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
 
+## Vehicle gameplay
+
+- Reverse driving with an R gear display and cumulative career distance.
+- Jet takeoff, climb, descent, landing, and visible landing gear.
+- Round procedural tires and rims in both renderers.
+
 ## Graphics foundation
 
 - PBR-inspired WebGL lighting with specular highlights, Fresnel reflections, procedural surface variation, weather-aware fog, and tone mapping.

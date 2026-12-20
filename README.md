@@ -14,7 +14,7 @@ Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**
 
 ## Graphics
 
-The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, weather-aware fog, tone mapping, detailed procedural vehicle and city geometry, contact shadows, road wear, puddles, and rain particles. The software fallback includes additional vehicle detail, contact shadows, and specular shading. This is a focused realism upgrade, not a full photorealistic AAA engine; reflection probes, shadow maps, ambient occlusion, and high-resolution texture assets remain future work.
+The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, weather-aware fog, tone mapping, detailed procedural vehicle and city geometry, round procedural wheels, contact shadows, road wear, puddles, and rain particles. The jet supports takeoff, climb, descent, landing, and visible landing gear. The software fallback includes additional vehicle detail, contact shadows, and specular shading. This is a focused realism upgrade, not a full photorealistic AAA engine; reflection probes, shadow maps, ambient occlusion, and high-resolution texture assets remain future work.
 
 ## Game modes
 
@@ -41,9 +41,10 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 ## Controls
 
 - **W / Up arrow:** throttle
-- **S / Down arrow:** brake
+- **S / Down arrow:** brake; hold at standstill to reverse, or descend while flying the jet
 - **A / D or Left / Right arrows:** steer
-- **Space:** handbrake and drift
+- **Space:** handbrake and drift; climb while flying the jet
+- **F:** toggle jet flight and landing gear
 - **C:** switch chase, hood, and cinematic cameras
 - **X:** toggle automatic and manual transmission
 - **Shift / Ctrl:** upshift or downshift in manual mode
@@ -57,7 +58,7 @@ Touch controls appear on touch devices and small screens.
 The physics, modes, customization, progression, garage, unlock, and open-world city tests use Node's built-in test runner:
 
 ```bash
-node --test tests/logic.test.js tests/city.test.js
+node --test tests/logic.test.js tests/city.test.js tests/graphics.test.js
 ```
 
 See `ROADMAP.md` for the current architecture and later development phases.

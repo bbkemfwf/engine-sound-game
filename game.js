@@ -28,6 +28,7 @@
     menuHome: document.getElementById('menu-home'),
     modeSelect: document.getElementById('mode-select'),
     transmission: document.getElementById('transmission'),
+    flight: document.getElementById('flight'),
     camera: document.getElementById('camera'),
     photoMode: document.getElementById('photo-mode'),
     photoZoom: document.getElementById('photo-zoom'),
@@ -423,6 +424,13 @@
     updateUI();
   }
 
+  function toggleFlight() {
+    if (logic.toggleFlight(state)) {
+      ensureAudio();
+      updateUI();
+    }
+  }
+
   function toggleOwnerMode() {
     ownerMode = !ownerMode;
     saveOwnerMode();
@@ -567,8 +575,8 @@
   }
 
   function updateUI() {
-    ui.speed.textContent = Math.round(state.speed * 3.6);
-    ui.gear.textContent = state.gear;
+    ui.speed.textContent = Math.round(Math.abs(state.speed) * 3.6);
+    ui.gear.textContent = state.speed < -0.2 ? 'R' : state.gear;
     ui.rpm.textContent = Math.round(state.rpm).toLocaleString();
     ui.rpmFill.style.width = `${logic.clamp((state.rpm / 7500) * 100, 0, 100)}%`;
     ui.time.textContent = state.mode === 'free-roam' ? '∞' : state.timeLeft.toFixed(1);
@@ -585,6 +593,9 @@
     ui.start.textContent = started ? 'Restart' : 'Start engine';
     ui.modeSelect.value = state.mode;
     ui.transmission.textContent = `Transmission: ${state.automatic ? 'Auto' : 'Manual'}`;
+    const jetSelected = logic.getCar(state.carId).type === 'jet';
+    ui.flight.textContent = jetSelected ? `Flight: ${state.flightMode ? 'On' : 'Off'}` : 'Jet Flight';
+    ui.flight.disabled = !jetSelected;
     ui.camera.textContent = `Camera: ${CAMERA_MODES[cameraMode]}`;
     ui.photoMode.textContent = photoMode ? 'Exit Photo' : 'Photo Mode';
     ui.gameShell.classList.toggle('photo-mode', photoMode);
@@ -731,6 +742,10 @@
       event.preventDefault();
     }
     if (event.code === 'KeyC' && !event.repeat) cycleCamera();
+    if (event.code === 'KeyF' && !event.repeat) {
+      toggleFlight();
+      event.preventDefault();
+    }
     if (event.code === 'KeyX' && !event.repeat) {
       logic.toggleTransmission(state);
       ensureAudio();
@@ -797,6 +812,7 @@
     logic.toggleTransmission(state);
     ensureAudio();
   });
+  ui.flight.addEventListener('click', toggleFlight);
   ui.camera.addEventListener('click', cycleCamera);
   ui.photoMode.addEventListener('click', () => {
     photoMode = !photoMode;

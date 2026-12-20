@@ -76,7 +76,7 @@
   }
 
   function recordDrive(profile, state, dt) {
-    profile.distance += state.speed * dt;
+    profile.distance += Math.abs(state.speed) * dt;
     profile.drivingTime += dt;
     profile.bestSpeed = Math.max(profile.bestSpeed, state.speed);
     profile.damage[state.carId] = state.damage;

@@ -59,6 +59,19 @@ test('D steers right and A steers left in the city', () => {
   assert.ok(leftState.city.heading > 0);
 });
 
+test('reverse driving moves backward in the city without losing distance', () => {
+  const state = logic.createState('comet', 'free-roam');
+  city.createCityState(state);
+  const initialZ = state.city.z;
+  for (let frame = 0; frame < 120; frame += 1) {
+    city.updateState(state, { brake: true }, 1 / 60, logic);
+  }
+  assert.ok(state.speed < 0);
+  assert.ok(state.city.z < initialZ);
+  assert.ok(state.progress > 0);
+  assert.equal(state.gear, -1);
+});
+
 test('coordinate discoveries award each career location once', () => {
   const location = city.CITY_LOCATIONS[0];
   const profile = logic.createProfile();

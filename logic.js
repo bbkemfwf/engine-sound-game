@@ -135,19 +135,21 @@
 
   function automaticGear(speed, maxSpeed = 82) {
     const scale = maxSpeed / 82;
-    if (speed < GEAR_MAX_SPEEDS[1] * scale) return 1;
-    if (speed < GEAR_MAX_SPEEDS[2] * scale) return 2;
-    if (speed < GEAR_MAX_SPEEDS[3] * scale) return 3;
-    if (speed < GEAR_MAX_SPEEDS[4] * scale) return 4;
-    if (speed < GEAR_MAX_SPEEDS[5] * scale) return 5;
+    const absoluteSpeed = Math.abs(speed);
+    if (absoluteSpeed < GEAR_MAX_SPEEDS[1] * scale) return 1;
+    if (absoluteSpeed < GEAR_MAX_SPEEDS[2] * scale) return 2;
+    if (absoluteSpeed < GEAR_MAX_SPEEDS[3] * scale) return 3;
+    if (absoluteSpeed < GEAR_MAX_SPEEDS[4] * scale) return 4;
+    if (absoluteSpeed < GEAR_MAX_SPEEDS[5] * scale) return 5;
     return 6;
   }
 
   function rpmFor(speed, gear, maxSpeed = 82) {
-    if (gear <= 0) return 900;
+    if (gear === 0) return 900;
     const scale = maxSpeed / 82;
-    const gearMaxSpeed = (GEAR_MAX_SPEEDS[gear] || GEAR_MAX_SPEEDS[6]) * scale;
-    return clamp(900 + (speed / gearMaxSpeed) * 6100, 900, 7500);
+    const gearIndex = gear < 0 ? 1 : gear;
+    const gearMaxSpeed = (GEAR_MAX_SPEEDS[gearIndex] || GEAR_MAX_SPEEDS[6]) * scale;
+    return clamp(900 + (Math.abs(speed) / gearMaxSpeed) * 6100, 900, 7500);
   }
 
   function createState(carId = CARS[0].id, mode = 'checkpoint-race', customization = createCustomization()) {
@@ -184,6 +186,11 @@
       drifting: false,
       damage: 0,
       suspension: 0,
+      altitude: 0,
+      verticalSpeed: 0,
+      landingGear: getCar(carId).type === 'jet',
+      flightMode: false,
+      flying: false,
       message: 'Reach the checkpoints before time runs out',
       messageTime: 4
     };
@@ -213,6 +220,46 @@
     state.messageTime = 999;
   }
 
+  function toggleFlight(state) {
+    if (getCar(state.carId).type !== 'jet') return false;
+    state.flightMode = !state.flightMode;
+    if (!state.flightMode && !state.flying) state.landingGear = true;
+    state.message = state.flightMode ? 'Flight mode on — accelerate to take off' : 'Landing sequence — descend to land';
+    state.messageTime = 3;
+    return true;
+  }
+
+  function updateFlight(state, input, step, car) {
+    if (car.type !== 'jet') return;
+    if (state.flightMode && !state.flying && state.speed >= car.maxSpeed * 0.45) {
+      state.flying = true;
+      state.altitude = Math.max(state.altitude, 0.1);
+      state.message = 'Jet airborne — Space to climb, S to descend';
+      state.messageTime = 3;
+    }
+    if (!state.flying) {
+      state.altitude = 0;
+      state.verticalSpeed = 0;
+      state.landingGear = true;
+      return;
+    }
+    const climb = input.handbrake ? 1 : input.brake ? -1 : 0;
+    const targetVerticalSpeed = climb * 10;
+    state.verticalSpeed += (targetVerticalSpeed - state.verticalSpeed) * Math.min(1, step * 4);
+    if (!state.flightMode) state.verticalSpeed = Math.min(state.verticalSpeed, -6);
+    state.altitude = clamp(state.altitude + state.verticalSpeed * step, 0, 80);
+    state.landingGear = false;
+    if (state.altitude <= 0 && state.verticalSpeed <= 0) {
+      state.altitude = 0;
+      state.verticalSpeed = 0;
+      state.flying = false;
+      state.flightMode = false;
+      state.landingGear = true;
+      state.message = 'Jet landed';
+      state.messageTime = 2;
+    }
+  }
+
   function updateState(state, input, dt) {
     if (state.gameOver) return state;
     const step = clamp(dt, 0, 0.05);
@@ -223,30 +270,33 @@
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     let acceleration = -0.25 - state.speed * 0.015;
     if (throttle) acceleration += car.acceleration * (1 - state.speed / car.maxSpeed);
-    if (brake) acceleration -= state.speed > 0 ? car.brake : 3;
+    if (brake) acceleration -= state.speed > 0.2 ? car.brake : 3;
     if (handbrake) acceleration -= state.speed * 0.35;
-    state.speed = clamp(state.speed + acceleration * step, 0, car.maxSpeed);
+    state.speed = clamp(state.speed + acceleration * step, -car.maxSpeed * 0.25, car.maxSpeed);
+    updateFlight(state, input, step, car);
+    const airborne = car.type === 'jet' && state.altitude > 2;
     state.progress += state.speed * step;
-    const curveForce = state.mode === 'free-roam' ? 0 : (curveAt(state.progress + 4) - curveAt(state.progress)) * state.speed * step * 0.1;
+    const curveForce = !airborne && state.mode !== 'free-roam' ? (curveAt(state.progress + 4) - curveAt(state.progress)) * state.speed * step * 0.1 : 0;
     const grip = car.grip * (handbrake ? 0.25 : 1) * (state.offRoad ? 0.6 : 1) * (state.weather === 'rain' ? 0.8 : 1);
-    state.lateralVelocity += steer * (3 + state.speed * 0.07) * car.handling * grip * step / (1 + state.speed * 0.01);
+    const steeringDirection = state.speed < -0.2 ? -1 : 1;
+    state.lateralVelocity += steer * steeringDirection * (3 + Math.abs(state.speed) * 0.07) * car.handling * grip * step / (1 + Math.abs(state.speed) * 0.01);
     state.lateralVelocity -= curveForce;
     state.lateralVelocity *= Math.pow(handbrake ? 0.35 : 0.12, step);
     state.lateral += state.lateralVelocity * step;
-    state.drifting = Boolean(handbrake && Math.abs(steer) > 0 && state.speed > 10);
+    state.drifting = Boolean(!airborne && handbrake && Math.abs(steer) > 0 && Math.abs(state.speed) > 10);
     if (state.drifting) {
-      state.driftScore += Math.abs(state.lateralVelocity) * state.speed * step * 0.15;
+      state.driftScore += Math.abs(state.lateralVelocity) * Math.abs(state.speed) * step * 0.15;
       state.suspension = clamp(state.suspension + steer * step * 2, -1, 1);
     } else {
       state.suspension *= Math.pow(0.05, step);
     }
-    state.offRoad = Math.abs(state.lateral) > ROAD_HALF_WIDTH;
+    state.offRoad = !airborne && Math.abs(state.lateral) > ROAD_HALF_WIDTH;
     if (state.offRoad) {
-      state.speed = Math.max(0, state.speed - 12 * step);
+      state.speed *= Math.pow(0.85, step);
       state.damage = clamp(state.damage + step * 2, 0, 100);
       if (state.mode !== 'free-roam') state.timeLeft -= step * 0.8;
     }
-    if (Math.abs(state.lateral) > ROAD_HALF_WIDTH + 4) {
+    if (!airborne && Math.abs(state.lateral) > ROAD_HALF_WIDTH + 4) {
       state.speed *= 0.85;
       state.lateralVelocity *= -0.3;
       state.damage = clamp(state.damage + 5, 0, 100);
@@ -263,7 +313,7 @@
       state.messageTime = 2.5;
     }
     if (state.automatic) {
-      state.gear = state.speed < 0.2 && !throttle ? 0 : automaticGear(state.speed, car.maxSpeed);
+      state.gear = state.speed < -0.2 ? -1 : state.speed < 0.2 && !throttle ? 0 : automaticGear(state.speed, car.maxSpeed);
     }
     state.rpm = rpmFor(state.speed, state.gear, car.maxSpeed);
     state.messageTime = Math.max(0, state.messageTime - step);
@@ -309,6 +359,8 @@
     createState,
     shiftGear,
     toggleTransmission,
+    toggleFlight,
+    updateFlight,
     updateState,
     ...CareerData
   };

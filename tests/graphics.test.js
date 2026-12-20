@@ -33,6 +33,13 @@ test('software renderer draws detailed city rain and road scenes', () => {
   cityState.photo = { zoom: 1, fov: 60, orbit: 0 };
   renderer.render(cityState, {}, 0, 0);
   renderer.render(cityState, { throttle: true }, 3, 16);
+  const jetState = logic.createState('fighter-jet', 'free-roam');
+  city.createCityState(jetState);
+  jetState.timeOfDay = 'day';
+  jetState.weather = 'clear';
+  jetState.altitude = 5;
+  jetState.landingGear = true;
+  renderer.render(jetState, { throttle: true }, 0, 16);
   const roadState = logic.createState('comet', 'time-trial');
   roadState.timeOfDay = 'day';
   roadState.weather = 'rain';
