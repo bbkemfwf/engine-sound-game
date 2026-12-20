@@ -58,7 +58,7 @@ Touch controls appear on touch devices and small screens.
 The physics, modes, customization, progression, garage, unlock, and open-world city tests use Node's built-in test runner:
 
 ```bash
-node --test tests/logic.test.js tests/city.test.js tests/graphics.test.js
+node --test tests/logic.test.js tests/city.test.js tests/graphics.test.js tests/jet-rendering.test.js
 ```
 
 See `ROADMAP.md` for the current architecture and later development phases.

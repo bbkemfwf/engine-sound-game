@@ -32,6 +32,7 @@ Implemented in this branch:
 
 - Reverse driving with an R gear display and cumulative career distance.
 - Jet takeoff, WASD flight (W down, S up, A/D sideways), landing, and visible landing gear.
+- Retracted landing gear stays attached to the jet, with a separate ground-level shadow during flight.
 - Round procedural tires and rims in both renderers.
 
 ## Graphics foundation
