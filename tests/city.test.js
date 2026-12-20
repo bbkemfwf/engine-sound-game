@@ -4,11 +4,11 @@ const logic = require('../logic.js');
 const city = require('../city.js');
 
 test('the open world contains twelve connected districts', () => {
-  assert.equal(city.CITY_SIZE, 1000);
+  assert.equal(city.CITY_SIZE, 100000);
   assert.equal(city.DISTRICTS.length, 12);
   assert.equal(new Set(city.DISTRICTS.map((district) => district.id)).size, 12);
   assert.equal(city.getDistrictAt(100, 100).id, 'old-town');
-  assert.equal(city.getDistrictAt(600, 400).id, 'park');
+  assert.equal(city.getDistrictAt(city.CITY_SIZE * 0.625, city.CITY_SIZE * 0.625).id, 'park');
 });
 
 test('the road grid connects intersections and city blocks', () => {
@@ -59,17 +59,17 @@ test('D steers right and A steers left in the city', () => {
   assert.ok(leftState.city.heading > 0);
 });
 
-test('reverse driving moves backward in the city without losing distance', () => {
+test('braking at standstill stays stopped in the city', () => {
   const state = logic.createState('comet', 'free-roam');
   city.createCityState(state);
   const initialZ = state.city.z;
   for (let frame = 0; frame < 120; frame += 1) {
     city.updateState(state, { brake: true }, 1 / 60, logic);
   }
-  assert.ok(state.speed < 0);
-  assert.ok(state.city.z < initialZ);
-  assert.ok(state.progress > 0);
-  assert.equal(state.gear, -1);
+  assert.equal(state.speed, 0);
+  assert.equal(state.city.z, initialZ);
+  assert.equal(state.progress, 0);
+  assert.equal(state.gear, 0);
 });
 
 test('jet WASD controls ascend, descend, turn, and drift', () => {

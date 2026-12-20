@@ -10,27 +10,35 @@ function stateAt(x, z) {
   return state;
 }
 
+function stateAtLandmark(id) {
+  const landmark = Landmarks.getLandmark(id);
+  return stateAt(landmark.x, landmark.z);
+}
+
 test('landmark catalogue covers infrastructure and interaction types', () => {
   const types = new Set(Landmarks.LANDMARKS.map((landmark) => landmark.type));
   for (const type of ['petrol', 'dealership', 'parking', 'tunnel', 'bridge', 'roundabout', 'building', 'highway']) assert.ok(types.has(type), type);
-  assert.equal(city.getRoadInfo(100, 900).bridge, true);
-  assert.equal(city.getRoadInfo(500, 500).roundabout, true);
-  assert.equal(city.getRoadInfo(500, 300).tunnel, true);
+  const bridge = Landmarks.getLandmark('bridge-waterfront');
+  const roundabout = Landmarks.getLandmark('roundabout-central');
+  const tunnel = Landmarks.getLandmark('tunnel-central');
+  assert.equal(city.getRoadInfo(bridge.x, bridge.z).bridge, true);
+  assert.equal(city.getRoadInfo(roundabout.x, roundabout.z).roundabout, true);
+  assert.equal(city.getRoadInfo(tunnel.x, tunnel.z).tunnel, true);
 });
 
 test('petrol, parking, and building interactions change real state', () => {
-  const petrol = stateAt(100, 100);
+  const petrol = stateAtLandmark('petrol-old-town');
   petrol.city.fuel = 20;
   city.interactWithLandmark(petrol);
   assert.equal(petrol.city.fuel, 100);
-  const parking = stateAt(300, 300);
+  const parking = stateAtLandmark('parking-central');
   city.interactWithLandmark(parking);
   assert.equal(parking.city.parked, true);
   city.updateState(parking, { throttle: true }, 0.05, logic);
   assert.equal(parking.speed, 0);
   city.interactWithLandmark(parking);
   assert.equal(parking.city.parked, false);
-  const building = stateAt(200, 200);
+  const building = stateAtLandmark('building-old-town');
   city.interactWithLandmark(building);
   assert.equal(building.city.insideLandmark, 'building-old-town');
   const interior = city.buildWorldMesh(building, 0);

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Build 24 realistic driving and huge world
+
+- Braking at standstill now stops without reverse; handbrake drifting adds visible rear-wheel slip.
+- Added distinct 0–100 km/h and top-speed targets for all 154 vehicles, with reference and estimate sources tracked separately.
+- Expanded the world to 100000 × 100000 metres with streamed agents, distributed activities, versioned save remapping, and AI LOD.
+- Filtered generated building footprints against roads and added regression coverage; all 94 tests pass.
+
 ## Unreleased — Build 23 gameplay refinements
 
 - Improved wheel radius, rolling geometry, brake-caliper behavior, and steering direction.

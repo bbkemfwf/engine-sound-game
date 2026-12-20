@@ -20,4 +20,5 @@ Severity follows the blueprint: blocker prevents startup/progress, critical caus
 - Audio has one master mute rather than category volumes; one-shot effects create audio nodes per event rather than using a bounded pool.
 - Weather and time now use gradual transitions and continuous solar palettes. Snow, windshield droplets, and localized weather cells remain future work.
 - Browser startup, FPS, GPU memory, console/network errors, and uncoached usability playtests have not been measured in this sandbox. Node tests and renderer mocks are substitute checks, not a manual playtest.
+- Acceleration figures are gameplay targets: reference values from TimeTo100 are marked separately, while other vehicles use estimates rather than independently verified research for every variant. The 100 km world uses streaming and AI LOD, but real-browser performance still needs measurement.
 - Championships, online multiplayer, online leaderboards, and major content expansion remain future gated work, not placeholder features.

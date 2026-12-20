@@ -8,42 +8,42 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const ACTIVITIES = [
     {
-      id: 'street-race', name: 'Street Race', type: 'race', x: 100, z: 100, reward: 500, xp: 200, time: 90, target: 5,
+      id: 'street-race', name: 'Street Race', type: 'race', x: 10000, z: 10000, reward: 500, xp: 200, time: 90, target: 5,
       description: 'Pass five ordered city checkpoints.',
-      route: [[100, 100], [200, 100], [200, 200], [100, 200], [100, 100]]
+      route: [[10000, 10000], [10100, 10000], [10100, 10100], [10000, 10100], [10000, 10000]]
     },
     {
-      id: 'highway-race', name: 'Highway Race', type: 'race', x: 900, z: 900, reward: 700, xp: 250, time: 75, target: 250,
-      description: 'Maintain speed and cover 250 metres on the highway.',
+      id: 'highway-race', name: 'Highway Race', type: 'race', x: 90000, z: 90000, reward: 700, xp: 250, time: 75, target: 2500,
+      description: 'Maintain speed and cover 2,500 metres on the highway.',
       route: []
     },
     {
-      id: 'drift-competition', name: 'Drift Competition', type: 'drift', x: 500, z: 500, reward: 600, xp: 220, time: 60, target: 150,
+      id: 'drift-competition', name: 'Drift Competition', type: 'drift', x: 50000, z: 50000, reward: 600, xp: 220, time: 60, target: 150,
       description: 'Build 150 drift points with controlled slides.',
       route: []
     },
     {
-      id: 'police-pursuit', name: 'Police Pursuit', type: 'pursuit', x: 750, z: 250, reward: 800, xp: 300, time: 45, target: 30,
+      id: 'police-pursuit', name: 'Police Pursuit', type: 'pursuit', x: 75000, z: 25000, reward: 800, xp: 300, time: 45, target: 30,
       description: 'Stay clear of police for 30 seconds.',
       route: []
     },
     {
-      id: 'delivery-mission', name: 'Delivery Mission', type: 'delivery', x: 200, z: 200, reward: 450, xp: 150, time: 120, target: 2,
+      id: 'delivery-mission', name: 'Delivery Mission', type: 'delivery', x: 20000, z: 20000, reward: 450, xp: 150, time: 120, target: 2,
       description: 'Collect the parcel, then deliver it to the marked address.',
-      route: [[200, 200], [300, 300]]
+      route: [[20000, 20000], [20100, 20100]]
     },
     {
-      id: 'taxi-mission', name: 'Taxi Mission', type: 'taxi', x: 300, z: 200, reward: 400, xp: 140, time: 120, target: 2,
+      id: 'taxi-mission', name: 'Taxi Mission', type: 'taxi', x: 30000, z: 20000, reward: 400, xp: 140, time: 120, target: 2,
       description: 'Pick up a passenger and reach the destination before time expires.',
-      route: [[300, 200], [400, 300]]
+      route: [[30000, 20000], [30100, 20100]]
     },
     {
-      id: 'driving-school', name: 'Driving School', type: 'training', x: 100, z: 300, reward: 300, xp: 120, time: 120, target: 4,
+      id: 'driving-school', name: 'Driving School', type: 'training', x: 10000, z: 30000, reward: 300, xp: 120, time: 120, target: 4,
       description: 'Complete acceleration, braking, steering, and controlled drift tasks.',
       route: []
     },
     {
-      id: 'collection-challenge', name: 'Collection Challenge', type: 'collection', x: 400, z: 100, reward: 900, xp: 350, time: 0, target: 5,
+      id: 'collection-challenge', name: 'Collection Challenge', type: 'collection', x: 40000, z: 10000, reward: 900, xp: 350, time: 0, target: 5,
       description: 'Own five vehicles to complete the collection challenge.',
       route: []
     }

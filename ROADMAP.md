@@ -33,18 +33,24 @@ Implemented in this branch:
 - Persistent driver statistics, 25 discoverable locations, achievements, rotating daily/weekly challenges, repair costs, and photography mode with orbit, zoom, and FOV controls.
 - Standalone Drag Race time attack with personal best tracking.
 - Opening main menu with Play, Garage, Career, and Settings actions.
-- Free Roam City with a 1000 × 1000 metre coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
+- Free Roam City with a 100000 × 100000 metre coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
+
+## Realistic driving and world scaling
+
+- Braking at standstill stops without reverse; handbrake steering produces visible rear-wheel slip.
+- Every catalogue vehicle has a distinct 0–100 km/h target and top-speed estimate. Reference and estimated sources are tracked separately.
+- Generated building footprints are filtered against road geometry, and distant AI agents use lightweight LOD to keep the 100 km world streamed and playable.
 
 ## Gameplay refinements
 
 - Matched wheel radius, organized rolling geometry, fixed brake calipers, and steering direction aligned with the vehicle.
 - AI traffic uses varied catalogue models and owned-car selections at 1:1 scale; contact stops the player.
 - Sustained throttle builds a progressive acceleration boost in road and city physics.
-- The city, roads, discoveries, landmarks, and activities use a playable 1000 × 1000 metre layout with legacy-position remapping.
+- The city, roads, discoveries, landmarks, and activities use a playable 100000 × 100000 metre layout with versioned save-position remapping and streamed population.
 
 ## Vehicle and city expansion
 
-- Animated wheel spin and front steering, body roll/pitch, steering wheel, brake/reverse/indicator lights, exhaust pulses, visible damage, and cockpit view.
+- Animated wheel spin and front steering, body roll/pitch, steering wheel, brake/indicator lights, exhaust pulses, visible damage, and cockpit view.
 - Fixed-step road and city physics with drivetrain-specific traction, blended wet/off-road grip, weight transfer, ABS, traction control, and collision cooldowns.
 - Gloss and pearlescent paint, window tint, liveries, interior options, number plates, and paid exhaust upgrades with audio/visual effects.
 - Eight playable city activities with objective state, timers, rewards, HUD status, world beacons, and minimap markers.
