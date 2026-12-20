@@ -15,8 +15,7 @@ Severity follows the blueprint: blocker prevents startup/progress, critical caus
 
 ## Minor / staged limitations
 
-- No central typed quality/configuration system or graphics preset exists yet.
-- Materials are procedural and material-tagged, not a complete physically based texture pipeline. There is no texture cache, true shadow map, ambient-occlusion pass, reflection probe, or screen-space reflection implementation.
+- Quality presets now control contact shadows, reflections, rain density, and texture-cache budget; advanced material response remains procedural rather than a complete physically based texture pipeline. True shadow maps, ambient occlusion, reflection probes, and screen-space reflections remain unimplemented.
 - Audio has one master mute rather than category volumes; one-shot effects create audio nodes per event rather than using a bounded pool.
 - Weather and time are manually selected presets rather than gradually blended simulations.
 - Browser startup, FPS, GPU memory, console/network errors, and uncoached usability playtests have not been measured in this sandbox. Node tests and renderer mocks are substitute checks, not a manual playtest.

@@ -55,7 +55,8 @@ function createWebGLMock() {
     uniformMatrix4fv: (location, transpose, value) => { uniforms.set(location.name, Array.from(value)); },
     uniform3fv: (location, value) => { uniforms.set(location.name, Array.from(value)); },
     uniform2fv: (location, value) => { uniforms.set(location.name, Array.from(value)); },
-    uniform1f() {},
+    uniform1f: (location, value) => { uniforms.set(location.name, value); },
+    uniform1i() {},
     blendFunc() {},
     depthMask() {}
   };
@@ -83,6 +84,27 @@ test('WebGL road rain adds animated 3D geometry', () => {
   state.weather = 'clear';
   renderer.render(state, {}, 0, 0);
   assert.ok(rainVertexCount > draws[0].count);
+});
+
+test('low graphics quality disables contact shadows and reduces rain geometry', () => {
+  global.window = globalThis;
+  require('../renderer.js');
+  const { gl, draws, uniforms } = createWebGLMock();
+  const canvas = { width: 960, height: 600, getContext: (type) => type === 'webgl' ? gl : null };
+  const renderer = window.EngineRenderer.create(canvas, logic);
+  const state = logic.createState('comet', 'time-trial');
+  state.weather = 'rain';
+  state.quality = 'low';
+  renderer.render(state, {}, 0, 0);
+  const lowWorldCount = draws[0].count;
+  assert.ok(!draws.some((draw) => draw.count === 60));
+  assert.equal(uniforms.get('uReflections'), 0);
+  draws.length = 0;
+  state.quality = 'high';
+  renderer.render(state, {}, 0, 0);
+  assert.ok(draws.some((draw) => draw.count === 60));
+  assert.ok(draws[0].count > lowWorldCount);
+  assert.equal(uniforms.get('uReflections'), 1);
 });
 
 test('jet landing gear stays in the mesh and its shadow stays on the ground', () => {

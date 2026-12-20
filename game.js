@@ -1,5 +1,20 @@
 (() => {
   const logic = window.EngineLogic;
+  const config = window.GameConfig;
+  let graphicsSettings;
+  try {
+    graphicsSettings = config ? config.load(window.localStorage) : null;
+  } catch (error) {
+    graphicsSettings = null;
+  }
+  if (!graphicsSettings) {
+    graphicsSettings = {
+      quality: 'high',
+      debugOverlays: false,
+      physics: { maxDelta: 0.05 },
+      experimental: { shadowMaps: false, reflectionProbes: false, ambientOcclusion: false }
+    };
+  }
   const canvas = document.getElementById('game');
   const ui = {
     gameShell: document.getElementById('game-shell'),
@@ -53,6 +68,9 @@
     jet: document.getElementById('jet'),
     weatherSelect: document.getElementById('weather-select'),
     timeSelect: document.getElementById('time-select'),
+    qualitySelect: document.getElementById('quality-select'),
+    debugOverlays: document.getElementById('debug-overlays'),
+    debugOverlay: document.getElementById('debug-overlay'),
     resetGame: document.getElementById('reset-game'),
     paint: document.getElementById('paint'),
     finish: document.getElementById('finish'),
@@ -177,6 +195,14 @@
     try {
       window.localStorage.setItem('engine-owner-mode', String(ownerMode));
       return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function saveGraphicsSettings() {
+    try {
+      return config ? config.save(window.localStorage, graphicsSettings) : false;
     } catch (error) {
       return false;
     }
@@ -608,6 +634,12 @@
     ui.owner.setAttribute('aria-pressed', String(ownerMode));
     ui.weatherSelect.value = weather;
     ui.timeSelect.value = timeOfDay;
+    if (ui.qualitySelect) ui.qualitySelect.value = graphicsSettings.quality;
+    if (ui.debugOverlays) ui.debugOverlays.checked = graphicsSettings.debugOverlays;
+    if (ui.debugOverlay) {
+      ui.debugOverlay.hidden = !graphicsSettings.debugOverlays;
+      ui.debugOverlay.textContent = `Quality: ${graphicsSettings.quality} | Mode: ${state.mode} | Speed: ${Math.round(Math.abs(state.speed) * 3.6)} km/h | District: ${state.city ? state.city.district : 'Road'}`;
+    }
     const jet = logic.getCar('fighter-jet');
     const jetUnlocked = ownerMode || profile.jetUnlocked;
     ui.jet.textContent = jetUnlocked ? 'Fighter Jet: Unlocked' : `Unlock Jet: ${profile.points}/${jet.cost} pts`;
@@ -651,10 +683,12 @@
   }
 
   function frame(now) {
-    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0;
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, graphicsSettings.physics.maxDelta) : 0;
     lastTime = now;
     state.weather = weather;
     state.timeOfDay = timeOfDay;
+    state.quality = graphicsSettings.quality;
+    state.physicsMaxDelta = graphicsSettings.physics.maxDelta;
     state.photo = { zoom: photoZoom, fov: photoFov, orbit: photoOrbit };
     if (started && !state.gameOver && !photoMode && !menuOpen) {
       const previousGear = state.gear;
@@ -859,6 +893,23 @@
     timeOfDay = ui.timeSelect.value;
     updateUI();
   });
+  if (ui.qualitySelect) {
+    ui.qualitySelect.addEventListener('change', () => {
+      if (!config) return;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, quality: ui.qualitySelect.value });
+      if (!saveGraphicsSettings()) customizationMessage = 'Graphics preference could not be saved';
+      state.quality = graphicsSettings.quality;
+      updateUI();
+    });
+  }
+  if (ui.debugOverlays) {
+    ui.debugOverlays.addEventListener('change', () => {
+      if (!config) return;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, debugOverlays: ui.debugOverlays.checked });
+      if (!saveGraphicsSettings()) customizationMessage = 'Graphics preference could not be saved';
+      updateUI();
+    });
+  }
   ui.resetGame.addEventListener('click', resetGame);
   ui.paint.addEventListener('input', (event) => updateCustomization('paint', event.target.value));
   ui.finish.addEventListener('change', (event) => updateCustomization('finish', event.target.value));

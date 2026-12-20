@@ -10,9 +10,10 @@
   const Rain = root.RainEngine || (typeof require === 'function' ? require('./rain.js') : null);
   const Geometry = root.Geometry || (typeof require === 'function' ? require('./geometry.js') : null);
   const Materials = root.GameMaterials || (typeof require === 'function' ? require('./materials.js') : null);
+  const Config = root.GameConfig || (typeof require === 'function' ? require('./config.js') : null);
   if (!CareerData) throw new Error('Career data failed to load');
   if (!Rain) throw new Error('Rain data failed to load');
-  if (!Geometry || !Materials) throw new Error('Graphics data failed to load');
+  if (!Geometry || !Materials || !Config) throw new Error('Graphics data failed to load');
   const M = Materials.MATERIALS;
   const emptyData = Geometry.emptyData;
   const addQuad = Geometry.addQuad;
@@ -371,7 +372,8 @@
     if (state.gameOver) return state;
     if (!state.city) createCityState(state);
     const city = state.city;
-    const step = clamp(dt, 0, 0.05);
+    const maxDelta = Number.isFinite(state.physicsMaxDelta) ? state.physicsMaxDelta : 0.05;
+    const step = clamp(dt, 0, maxDelta);
     const car = logic.customizationStats(logic.getCar(state.carId), state.customization);
     const throttle = input.throttle ? 1 : 0;
     const brake = input.brake ? 1 : 0;
@@ -674,7 +676,11 @@
         if (!isRoadAt(puddleX, puddleZ)) continue;
         addQuad(data, [puddleX - 3, 0.05, puddleZ - 1.5], [puddleX + 3, 0.05, puddleZ - 1.5], [puddleX + 3, 0.05, puddleZ + 1.5], [puddleX - 3, 0.05, puddleZ + 1.5], [0.08, 0.12, 0.16], M.WATER);
       }
-      Rain.addRain(data, { x: city.x, y: state.altitude || 0, z: city.z }, time, addBox, addQuad);
+      const quality = Config.getQualityPreset(state.quality);
+      Rain.addRain(data, { x: city.x, y: state.altitude || 0, z: city.z }, time, addBox, addQuad, {
+        dropCount: quality.rainDrops,
+        splashCount: quality.rainSplashes
+      });
     }
     return data;
   }

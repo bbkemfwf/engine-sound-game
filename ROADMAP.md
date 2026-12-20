@@ -6,7 +6,9 @@
 - `city.js`: coordinate-based open-world physics, 12 districts, road grid, streamed procedural scenery, pedestrians, traffic, discoveries, and city cameras.
 - `materials.js` and `geometry.js`: shared material IDs and mesh primitives for both renderers.
 - `vehicle-mesh.js` and `road-mesh.js`: shared detailed procedural vehicle and environment geometry.
-- `lighting.js`: shared day, sunset, night, rain, and fog lighting values.
+- `lighting.js`: shared day, sunset, night, rain, fog, exposure, and tone-mapping values.
+- `config.js`: validated graphics/physics preferences and quality presets.
+- `capabilities.js` and `textures.js`: WebGL capability detection and bounded texture caching.
 - `renderer.js`: WebGL 3D renderer.
 - `software-renderer.js`: Canvas 2D software 3D renderer for browsers without WebGL.
 - `game.js`: input, UI, audio, persistence, and game-loop coordination.
@@ -43,7 +45,8 @@ Implemented in this branch:
 - PBR-inspired WebGL lighting with specular highlights, Fresnel reflections, procedural surface variation, weather-aware fog, and tone mapping.
 - Detailed procedural vehicle parts, architectural details, contact shadows, road wear, puddles, and animated 3D rain with ground splashes in city and road modes.
 - Software-renderer specular shading and matching geometry improvements.
-- Reflection probes, shadow maps, ambient occlusion, and high-resolution texture assets remain later work.
+- Blueprint Phase 1 adds validated graphics/physics preferences, persisted quality presets, a debug overlay, capability detection, a bounded texture cache, and real low/medium/high effects in both renderers.
+- Reflection probes, true shadow maps, ambient occlusion, and high-resolution texture assets remain later work.
 
 ## Phase 2 — Environment and renderer expansion
 

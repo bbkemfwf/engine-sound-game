@@ -9,7 +9,8 @@
   const Geometry = root.Geometry || (typeof require === 'function' ? require('./geometry.js') : null);
   const Materials = root.GameMaterials || (typeof require === 'function' ? require('./materials.js') : null);
   const Rain = root.RainEngine || (typeof require === 'function' ? require('./rain.js') : null);
-  if (!Geometry || !Materials || !Rain) throw new Error('Road mesh dependencies failed to load');
+  const Config = root.GameConfig || (typeof require === 'function' ? require('./config.js') : null);
+  if (!Geometry || !Materials || !Rain || !Config) throw new Error('Road mesh dependencies failed to load');
   const M = Materials.MATERIALS;
   const emptyData = Geometry.emptyData;
   const addQuad = Geometry.addQuad;
@@ -89,7 +90,11 @@
     }
     if (state.weather === 'rain') {
       const rainX = (city ? 0 : -logic.curveAt(progress)) - state.lateral;
-      Rain.addRain(data, { x: rainX, y: state.altitude || 0, z: progress }, time, addBox, addQuad);
+      const quality = Config.getQualityPreset(state.quality);
+      Rain.addRain(data, { x: rainX, y: state.altitude || 0, z: progress }, time, addBox, addQuad, {
+        dropCount: quality.rainDrops,
+        splashCount: quality.rainSplashes
+      });
     }
     return data;
   }

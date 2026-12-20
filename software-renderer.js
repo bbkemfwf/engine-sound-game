@@ -4,7 +4,8 @@
   const VehicleMesh = typeof require === 'function' ? require('./vehicle-mesh.js') : globalThis.VehicleMesh;
   const RoadMesh = typeof require === 'function' ? require('./road-mesh.js') : globalThis.RoadMesh;
   const Lighting = typeof require === 'function' ? require('./lighting.js') : globalThis.GameLighting;
-  if (!Geometry || !Materials || !VehicleMesh || !RoadMesh || !Lighting) throw new Error('Software renderer dependencies failed to load');
+  const Config = typeof require === 'function' ? require('./config.js') : globalThis.GameConfig;
+  if (!Geometry || !Materials || !VehicleMesh || !RoadMesh || !Lighting || !Config) throw new Error('Software renderer dependencies failed to load');
   const M = Materials.MATERIALS;
 
   function create(canvas, logic) {
@@ -296,7 +297,7 @@
       const skyMix = clamp(reflected[1] * 0.5 + 0.5);
       const reflection = lighting.fog.map((channel, index) => mix(channel, lighting.reflection[index], skyMix));
       const sunGlint = Math.pow(Math.max(0, dot(reflected, lightDirection)), 64) * metallic;
-      const reflectionAmount = clamp(fresnel * reflectivity, 0, 0.75);
+      const reflectionAmount = lighting.reflections === false ? 0 : clamp(fresnel * reflectivity, 0, 0.75);
       for (let index = 0; index < 3; index += 1) {
         color[index] = mix(color[index], reflection[index] + sunGlint * lighting.light[index], reflectionAmount);
         color[index] += base[index] * emissive * (0.35 + lighting.night * 0.65);
@@ -306,8 +307,7 @@
       fogFactor = Math.max(fogFactor, lighting.wetness * clamp((depth - 35) / 180, 0, 0.55));
       for (let index = 0; index < 3; index += 1) {
         color[index] = mix(color[index], lighting.fog[index], fogFactor);
-        color[index] = color[index] / (color[index] + 0.85);
-        color[index] = Math.pow(Math.max(0, color[index]), 1 / 2.2);
+        color[index] = Lighting.toneMap(color[index] * lighting.exposure);
       }
       const channels = color.map((channel) => Math.round(clamp(channel) * 255));
       return `rgb(${channels[0]}, ${channels[1]}, ${channels[2]})`;
@@ -422,10 +422,12 @@
       const fov = cityCamera ? cityCamera.fov : cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
       const projection = perspective(fov, canvas.width / canvas.height, 0.1, 350);
       const lighting = Lighting.getLighting(state);
+      const quality = Config.getQualityPreset(state.quality);
+      lighting.reflections = quality.reflections;
       lighting.shadowSize = [car.width * 1.5, car.length * 0.65];
       const triangles = [];
       collectTriangles(cityCamera ? cityEngine.buildWorldMesh(state, timestamp / 1000) : RoadMesh.build(state, logic, timestamp / 1000), identity, view, projection, triangles, lighting, eye);
-      collectTriangles(cachedShadowData, carModel(carX, 0, carZ, angle), view, projection, triangles, lighting, eye, true);
+      if (quality.contactShadows) collectTriangles(cachedShadowData, carModel(carX, 0, carZ, angle), view, projection, triangles, lighting, eye, true);
       collectTriangles(cachedCarData, carModel(carX, altitude, carZ, angle), view, projection, triangles, lighting, eye, true);
       const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
       const sky = lighting.sky.map((channel) => Math.round(clamp(channel) * 255));

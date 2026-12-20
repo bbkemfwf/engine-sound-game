@@ -14,7 +14,7 @@ Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**
 
 ## Graphics
 
-The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, weather-aware fog, tone mapping, detailed procedural vehicle and city geometry, round procedural wheels, contact shadows, road wear, puddles, and animated 3D rain with ground splashes. The jet supports takeoff, climb, descent, landing, and visible landing gear. The software fallback includes additional vehicle detail, contact shadows, specular shading, and matching 3D rain. This is a focused realism upgrade, not a full photorealistic AAA engine; reflection probes, shadow maps, ambient occlusion, and high-resolution texture assets remain future work.
+The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, a bounded cached detail-texture path, weather-aware fog, exposure and tone mapping, detailed procedural vehicle and city geometry, round procedural wheels, contact shadows, road wear, puddles, and animated 3D rain with ground splashes. The jet supports takeoff, climb, descent, landing, and visible landing gear. The software fallback includes additional vehicle detail, contact shadows, specular shading, and matching 3D rain. The Settings bar includes persisted Low, Medium, and High graphics presets; they change contact shadows, reflections, rain density, and texture budget in both renderers. This is a focused realism upgrade, not a full photorealistic AAA engine; true shadow maps, ambient occlusion, reflection probes, and high-resolution texture assets remain future work.
 
 ## Game modes
 

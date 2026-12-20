@@ -268,7 +268,8 @@
 
   function updateState(state, input, dt) {
     if (state.gameOver) return state;
-    const step = clamp(dt, 0, 0.05);
+    const maxDelta = Number.isFinite(state.physicsMaxDelta) ? state.physicsMaxDelta : 0.05;
+    const step = clamp(dt, 0, maxDelta);
     const car = customizationStats(getCar(state.carId), state.customization);
     const throttle = input.throttle ? 1 : 0;
     const brake = input.brake ? 1 : 0;

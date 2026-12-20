@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — blueprint Phase 1
+
+- Added validated graphics/physics configuration with persisted Low, Medium, and High presets and an optional live debug overlay.
+- Added WebGL capability detection and a bounded procedural texture cache with mipmaps, filtering metadata, eviction, and graceful fallback.
+- Connected quality presets to real contact-shadow, reflection, rain-density, and texture-budget behavior in both renderers.
+- Unified exposure/tone-mapping inputs and made the physics delta limit configurable without changing the default.
+
 ## Unreleased — blueprint baseline
 
 - Recorded the known-good `main` revision, architecture map, renderer contract, save schema, input paths, game modes, known issues, and sandbox measurements in `BASELINE.md`.

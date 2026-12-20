@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ultimate Racing</title>
-    <link rel="stylesheet" href="styles.css?v=20">
+    <link rel="stylesheet" href="styles.css?v=21">
   </head>
   <body class="menu-open">
     <main class="app">
       <nav id="main-menu" class="main-menu" aria-label="Main menu">
-        <p class="eyebrow">Ultimate Racing · Build 20</p>
+        <p class="eyebrow">Ultimate Racing · Build 21</p>
         <h1>Ultimate Racing</h1>
         <p>Explore the city, customize your collection, and track your career.</p>
         <div class="menu-actions">
@@ -20,13 +20,14 @@
         </div>
       </nav>
       <header class="hero">
-        <p class="eyebrow">Arcade audio driving · Build 20</p>
+        <p class="eyebrow">Arcade audio driving · Build 21</p>
         <h1>Ultimate Racing</h1>
         <p>Customize your vehicle, master the drift, and chase checkpoints in 3D.</p>
       </header>
       <section id="game-shell" class="game-shell" aria-label="Ultimate Racing">
         <canvas id="game" width="960" height="600" aria-label="3D racing game"></canvas>
         <div class="weather-overlay" aria-hidden="true"></div>
+        <div id="debug-overlay" class="debug-overlay" hidden></div>
         <div id="overlay" class="overlay">
           <strong id="overlay-title">ULTIMATE RACING</strong>
           <span id="overlay-subtitle">Choose a mode and press Start</span>
@@ -118,6 +119,13 @@
             <option value="sunset">Sunset</option>
             <option value="night">Night</option>
           </select>
+          <label for="quality-select">Graphics</label>
+          <select id="quality-select" aria-label="Graphics quality">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high" selected>High</option>
+          </select>
+          <label for="debug-overlays">Debug <input id="debug-overlays" type="checkbox"></label>
           <button id="reset-game" class="danger" type="button">Reset Game</button>
           <label for="photo-zoom">Zoom <input id="photo-zoom" type="range" min="0.5" max="2" step="0.1" value="1"></label>
           <label for="photo-fov">FOV <input id="photo-fov" type="range" min="30" max="90" value="60"></label>
@@ -212,18 +220,21 @@
         <p>Checkpoints award 100 points. The fighter jet costs 1,000 points. Rain reduces grip. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
-    <script src="materials.js?v=20"></script>
-    <script src="geometry.js?v=20"></script>
-    <script src="lighting.js?v=20"></script>
-    <script src="vehicles.js?v=20"></script>
-    <script src="career.js?v=20"></script>
-    <script src="logic.js?v=20"></script>
-    <script src="rain.js?v=20"></script>
-    <script src="vehicle-mesh.js?v=20"></script>
-    <script src="road-mesh.js?v=20"></script>
-    <script src="city.js?v=20"></script>
-    <script src="renderer.js?v=20"></script>
-    <script src="software-renderer.js?v=20"></script>
-    <script src="game.js?v=20"></script>
+    <script src="config.js?v=21"></script>
+    <script src="capabilities.js?v=21"></script>
+    <script src="textures.js?v=21"></script>
+    <script src="materials.js?v=21"></script>
+    <script src="geometry.js?v=21"></script>
+    <script src="lighting.js?v=21"></script>
+    <script src="vehicles.js?v=21"></script>
+    <script src="career.js?v=21"></script>
+    <script src="logic.js?v=21"></script>
+    <script src="rain.js?v=21"></script>
+    <script src="vehicle-mesh.js?v=21"></script>
+    <script src="road-mesh.js?v=21"></script>
+    <script src="city.js?v=21"></script>
+    <script src="renderer.js?v=21"></script>
+    <script src="software-renderer.js?v=21"></script>
+    <script src="game.js?v=21"></script>
   </body>
 </html>
