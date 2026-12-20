@@ -39,6 +39,15 @@
     minimap: document.getElementById('minimap'),
     districtLabel: document.getElementById('district-label'),
     message: document.getElementById('message'),
+    storePanel: document.getElementById('store-panel'),
+    storeTitle: document.getElementById('store-title'),
+    storeItems: document.getElementById('store-items'),
+    storeClose: document.getElementById('store-close'),
+    inventoryPanel: document.getElementById('inventory-panel'),
+    inventoryItems: document.getElementById('inventory-items'),
+    inventoryClose: document.getElementById('inventory-close'),
+    onFoot: document.getElementById('on-foot'),
+    inventoryButton: document.getElementById('inventory-button'),
     start: document.getElementById('start'),
     menuPlay: document.getElementById('menu-play'),
     menuGarage: document.getElementById('menu-garage'),
@@ -111,6 +120,7 @@
     strafeRight: false,
     boost: false,
     airBrake: false,
+    fireQueued: false,
     gun: false,
     missileQueued: false
   };
@@ -131,10 +141,14 @@
   let muted = false;
   let cameraMode = 0;
   let photoMode = false;
+  let storeOpen = false;
+  let inventoryOpen = false;
+  let activeStore = null;
   let photoZoom = 1;
   let photoFov = 60;
   let photoOrbit = 0;
   let lastCareerRender = 0;
+  let lastFootSave = 0;
   let weather = 'clear';
   let timeOfDay = 'day';
   let rainIntensity = 0;
@@ -196,6 +210,7 @@
         damage: saved.damage && typeof saved.damage === 'object' ? saved.damage : base.damage,
         dailyBaselines: { ...base.dailyBaselines, ...(saved.dailyBaselines || {}) },
         weeklyBaselines: { ...base.weeklyBaselines, ...(saved.weeklyBaselines || {}) },
+        player: saved.player && typeof saved.player === 'object' ? saved.player : null,
         customization: { ...base.customization, ...(saved.customization || {}) }
       };
     } catch (error) {
@@ -204,12 +219,14 @@
   }
 
   function createGameState(carId, mode) {
+    if (mode !== 'free-roam' && profile.player) profile.player.onFoot = false;
     const nextState = logic.createState(carId, mode, profile.customization);
     nextState.aiVehicleIds = Array.isArray(profile.ownedVehicles) ? [...new Set([...profile.ownedVehicles, carId])] : [carId];
     const savedDamage = profile.damage && profile.damage[carId];
     nextState.damage = Number.isFinite(savedDamage) ? savedDamage : 0;
     if (mode === 'free-roam' && window.CityEngine) {
       window.CityEngine.createCityState(nextState, profile.cityPosition);
+      if (window.OnFoot && profile.player) window.OnFoot.restore(nextState, profile.player);
     }
     return nextState;
   }
@@ -217,7 +234,16 @@
   function saveProfile() {
     try {
       if (state && state.city) {
-        profile.cityPosition = { x: state.city.x, z: state.city.z, heading: state.city.heading, worldSize: window.CityEngine.CITY_SIZE };
+        const parked = state.onFoot && state.city.parkedPosition ? state.city.parkedPosition : state.city;
+        profile.cityPosition = { x: parked.x, z: parked.z, heading: parked.heading, worldSize: window.CityEngine.CITY_SIZE };
+        if (state.player && window.OnFoot) {
+          profile.player = { ...state.player, onFoot: state.onFoot };
+          if (!state.onFoot) {
+            profile.player.x = state.city.x;
+            profile.player.z = state.city.z;
+            profile.player.heading = state.city.heading;
+          }
+        }
       }
       window.localStorage.setItem('engine-profile', JSON.stringify(profile));
       return true;
@@ -418,7 +444,7 @@
   function showMainMenu() {
     menuOpen = true;
     document.body.classList.add('menu-open');
-    resetInput();
+    closePanels();
   }
 
   function closeMainMenu(target) {
@@ -470,6 +496,12 @@
 
   function startSelectedActivity() {
     if (!activities || !ui.activitySelect) return;
+    if (state.onFoot) {
+      state.message = 'Enter your vehicle before starting an activity';
+      state.messageTime = 2;
+      updateUI();
+      return;
+    }
     if (!state.city) state = createGameState(state.carId, 'free-roam');
     const activity = activities.startActivity(state, ui.activitySelect.value);
     if (!activity) return;
@@ -488,6 +520,7 @@
     ensureAudio();
     menuOpen = false;
     photoMode = false;
+    closePanels();
     document.body.classList.remove('menu-open');
     const selectedId = prepareCarSelection(ui.carSelect.value || logic.CARS[0].id);
     state = createGameState(selectedId, ui.modeSelect.value);
@@ -512,6 +545,7 @@
     input.strafeRight = false;
     input.boost = false;
     input.airBrake = false;
+    input.fireQueued = false;
     input.gun = false;
     input.missileQueued = false;
     document.querySelectorAll('[data-control].active').forEach((button) => button.classList.remove('active'));
@@ -523,7 +557,117 @@
     updateUI();
   }
 
+  function closePanels() {
+    storeOpen = false;
+    inventoryOpen = false;
+    activeStore = null;
+    if (ui.storePanel) ui.storePanel.hidden = true;
+    if (ui.inventoryPanel) ui.inventoryPanel.hidden = true;
+    resetInput();
+  }
+
+  function renderStore() {
+    if (!activeStore || !window.OnFoot) return;
+    ui.storeTitle.textContent = activeStore.name;
+    ui.storeItems.innerHTML = '';
+    window.OnFoot.getStoreItems(activeStore.type).forEach((item) => {
+      const button = document.createElement('button');
+      const owned = item.kind === 'weapon' && state.player.inventory.owned.includes(item.id);
+      button.textContent = `${owned ? 'Owned' : `Buy ${item.name}`} — $${item.price}`;
+      button.disabled = owned;
+      const description = document.createElement('small');
+      description.textContent = item.description;
+      button.appendChild(description);
+      button.addEventListener('click', () => {
+        if (!window.OnFoot.buy(state, item.id, profile)) {
+          updateUI();
+          return;
+        }
+        saveProfile();
+        renderStore();
+        renderInventory();
+        updateUI();
+      });
+      ui.storeItems.appendChild(button);
+    });
+  }
+
+  function openStore(store) {
+    activeStore = store;
+    storeOpen = true;
+    inventoryOpen = false;
+    ui.inventoryPanel.hidden = true;
+    ui.storePanel.hidden = false;
+    renderStore();
+    resetInput();
+  }
+
+  function renderInventory() {
+    if (!window.OnFoot || !state.player) return;
+    window.OnFoot.ensureState(state);
+    ui.inventoryItems.innerHTML = '';
+    const summary = document.createElement('p');
+    summary.textContent = `Stamina ${Math.round(state.player.stamina)}% · Health ${Math.round(state.player.health)}% · Kills ${state.player.kills}`;
+    ui.inventoryItems.appendChild(summary);
+    state.player.inventory.owned.forEach((id) => {
+      const weapon = window.OnFoot.getWeapon(id);
+      if (!weapon) return;
+      const button = document.createElement('button');
+      const selected = state.player.selected === id;
+      button.textContent = `${selected ? 'Equipped' : `Equip ${weapon.name}`}`;
+      button.disabled = selected;
+      const description = document.createElement('small');
+      description.textContent = `Magazine ${state.player.magazine[id] || 0}/${weapon.capacity} · Reserve ${state.player.inventory.ammo[id] || 0}`;
+      button.appendChild(description);
+      button.addEventListener('click', () => {
+        window.OnFoot.equip(state, id);
+        saveProfile();
+        renderInventory();
+        updateUI();
+      });
+      ui.inventoryItems.appendChild(button);
+    });
+  }
+
+  function toggleInventory() {
+    if (!state.onFoot) {
+      state.message = 'Exit your vehicle to use the inventory';
+      state.messageTime = 2;
+      updateUI();
+      return;
+    }
+    inventoryOpen = !inventoryOpen;
+    storeOpen = false;
+    activeStore = null;
+    ui.storePanel.hidden = true;
+    ui.inventoryPanel.hidden = !inventoryOpen;
+    if (inventoryOpen) renderInventory();
+    resetInput();
+  }
+
+  function interactOnFoot() {
+    if (!window.OnFoot) return;
+    const store = window.OnFoot.getNearbyStore(state);
+    if (store) {
+      openStore(store);
+      return;
+    }
+    const pedestrian = window.OnFoot.getNearbyPedestrian(state);
+    if (pedestrian) {
+      window.OnFoot.talkToPedestrian(state, pedestrian);
+      saveProfile();
+    } else {
+      state.message = 'Nothing to interact with nearby';
+      state.messageTime = 2;
+    }
+    updateUI();
+  }
+
   function interactWithLandmark() {
+    if (state.onFoot) {
+      interactOnFoot();
+      return;
+    }
     if (!window.CityEngine || !state.city) return;
     window.CityEngine.interactWithLandmark(state);
     saveProfile();
@@ -535,6 +679,15 @@
       ensureAudio();
       updateUI();
     }
+  }
+
+  function toggleVehicleOrFlight() {
+    if (state.onFoot || logic.getCar(state.carId).type !== 'jet') {
+      if (window.OnFoot && window.OnFoot.toggleVehicle(state, window.CityEngine)) {
+        saveProfile();
+        updateUI();
+      }
+    } else toggleFlight();
   }
 
   function toggleOwnerMode() {
@@ -676,6 +829,27 @@
         context.fill();
       });
     }
+    if (window.OnFoot) {
+      window.OnFoot.getStores().forEach((store) => {
+        context.fillStyle = store.type === 'market' ? '#22c55e' : '#f97316';
+        context.beginPath();
+        context.arc((store.x / citySize) * size, (store.z / citySize) * size, 3, 0, Math.PI * 2);
+        context.fill();
+      });
+      if (state.navigation) {
+        const targetX = (state.navigation.x / citySize) * size;
+        const targetY = (state.navigation.z / citySize) * size;
+        context.strokeStyle = '#fbbf24';
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.moveTo((state.city.x / citySize) * size, (state.city.z / citySize) * size);
+        context.lineTo(targetX, targetY);
+        context.stroke();
+        context.fillStyle = '#fbbf24';
+        context.font = '10px sans-serif';
+        context.fillText(state.navigation.label, Math.min(size - 70, targetX + 4), Math.max(10, targetY - 4));
+      }
+    }
     const playerX = (state.city.x / citySize) * size;
     const playerY = (state.city.z / citySize) * size;
     context.strokeStyle = '#f97316';
@@ -688,13 +862,14 @@
     context.beginPath();
     context.arc(playerX, playerY, 4, 0, Math.PI * 2);
     context.fill();
-    ui.districtLabel.textContent = `${state.city.district} · Fuel ${Math.round(state.city.fuel)}%${state.city.inTunnel ? ' · Tunnel' : ''}`;
+    const navigationText = window.OnFoot ? window.OnFoot.getNavigationText(state) : '';
+    ui.districtLabel.textContent = `${state.city.district} · Fuel ${Math.round(state.city.fuel)}%${state.city.inTunnel ? ' · Tunnel' : ''}${navigationText ? ` · ${navigationText}` : ''}`;
   }
 
   function updateUI() {
-    ui.speed.textContent = Math.round(Math.abs(state.speed) * 3.6);
-    ui.gear.textContent = state.speed < -0.2 ? 'R' : state.gear;
-    ui.rpm.textContent = Math.round(state.rpm).toLocaleString();
+    ui.speed.textContent = state.onFoot ? Math.round((state.player && state.player.speed ? state.player.speed : 0) * 3.6) : Math.round(Math.abs(state.speed) * 3.6);
+    ui.gear.textContent = state.onFoot ? 'Walk' : state.speed < -0.2 ? 'R' : state.gear;
+    ui.rpm.textContent = state.onFoot ? '0' : Math.round(state.rpm).toLocaleString();
     ui.rpmFill.style.width = `${logic.clamp((state.rpm / 7500) * 100, 0, 100)}%`;
     ui.time.textContent = state.mode === 'free-roam' ? '∞' : state.timeLeft.toFixed(1);
     ui.checkpoints.textContent = state.checkpoints;
@@ -712,15 +887,27 @@
     ui.transmission.textContent = `Transmission: ${state.automatic ? 'Auto' : 'Manual'}`;
     const jetSelected = logic.getCar(state.carId).type === 'jet';
     ui.flight.textContent = jetSelected ? `Flight: ${state.flightMode ? 'On' : 'Off'}` : 'Jet Flight';
-    ui.flight.disabled = !jetSelected;
+    ui.flight.disabled = !jetSelected || state.onFoot;
+    if (ui.onFoot) ui.onFoot.textContent = state.onFoot ? 'Enter car (F)' : jetSelected ? 'Jet Flight (F)' : 'Exit car (F)';
+    if (ui.inventoryButton) ui.inventoryButton.disabled = !state.onFoot;
+    if (ui.interact) ui.interact.textContent = state.onFoot ? 'Talk / Store (E)' : 'Interact (E)';
     if (ui.weaponsStatus) {
-      const gunAmmo = Number.isFinite(state.gunAmmo) ? state.gunAmmo : 250;
-      const missileCount = Number.isFinite(state.missiles) ? state.missiles : 6;
-      const gunStatus = state.gunReloading ? `Gun reload ${(state.gunReloadTimer || 0).toFixed(1)}s` : `Gun ${gunAmmo}/250`;
-      const missileStatus = state.missileReloading ? `Missiles reload ${(state.missileReloadTimer || 0).toFixed(1)}s` : `Missiles ${missileCount}/6`;
-      ui.weaponsStatus.textContent = jetSelected ? `${gunStatus} · ${missileStatus}` : 'Jet weapons';
+      if (state.onFoot && window.OnFoot) {
+        window.OnFoot.ensureState(state);
+        const weapon = window.OnFoot.getWeapon(state.player.selected);
+        const ammunition = weapon ? ` · ${state.player.magazine[weapon.id] || 0}/${weapon.capacity} rounds` : '';
+        ui.weaponsStatus.textContent = `${weapon ? weapon.name : 'Unarmed'}${ammunition} · ${Math.round(state.player.stamina)}% stamina`;
+      } else {
+        const gunAmmo = Number.isFinite(state.gunAmmo) ? state.gunAmmo : 250;
+        const missileCount = Number.isFinite(state.missiles) ? state.missiles : 6;
+        const gunStatus = state.gunReloading ? `Gun reload ${(state.gunReloadTimer || 0).toFixed(1)}s` : `Gun ${gunAmmo}/250`;
+        const missileStatus = state.missileReloading ? `Missiles reload ${(state.missileReloadTimer || 0).toFixed(1)}s` : `Missiles ${missileCount}/6`;
+        ui.weaponsStatus.textContent = jetSelected ? `${gunStatus} · ${missileStatus}` : 'Jet weapons';
+      }
     }
-    document.querySelectorAll('[data-control="gun"], [data-control="missileQueued"], [data-control="strafeLeft"], [data-control="strafeRight"], [data-control="boost"], [data-control="airBrake"]').forEach((button) => { button.disabled = !jetSelected; });
+    document.querySelectorAll('[data-control="gun"], [data-control="missileQueued"]').forEach((button) => { button.disabled = !(jetSelected || state.onFoot); });
+    document.querySelectorAll('[data-control="boost"]').forEach((button) => { button.disabled = !jetSelected && !state.onFoot; });
+    document.querySelectorAll('[data-control="strafeLeft"], [data-control="strafeRight"], [data-control="airBrake"]').forEach((button) => { button.disabled = !jetSelected || state.onFoot; });
     ui.camera.textContent = `Camera: ${CAMERA_MODES[CAMERA_MODE_VALUES.indexOf(cameraMode)]}`;
     ui.photoMode.textContent = photoMode ? 'Exit Photo' : 'Photo Mode';
     ui.gameShell.classList.toggle('photo-mode', photoMode);
@@ -788,7 +975,12 @@
         'checkpoint-race': 'Pass 5 checkpoints',
         'drag-race': 'Reach 1000m first'
       };
-      message = state.offRoad ? 'Off road! Steer back onto the track' : hints[state.mode] || 'Find the next checkpoint';
+      if (state.onFoot) {
+        const navigation = window.OnFoot ? window.OnFoot.getNavigationText(state) : '';
+        message = navigation || 'WASD walk · Shift sprint · E talk/store · Space fire · R reload · F enter car';
+      } else {
+        message = state.offRoad ? 'Off road! Steer back onto the track' : hints[state.mode] || 'Find the next checkpoint';
+      }
     }
     ui.message.textContent = message;
     ui.message.classList.toggle('alert', state.offRoad || state.gameOver);
@@ -813,7 +1005,7 @@
     state.quality = graphicsSettings.quality;
     state.physicsMaxDelta = graphicsSettings.physics.maxDelta;
     state.photo = { zoom: photoZoom, fov: photoFov, orbit: photoOrbit };
-    if (started && !state.gameOver && !photoMode && !menuOpen) {
+    if (started && !state.gameOver && !photoMode && !menuOpen && !storeOpen && !inventoryOpen) {
       const previousGear = state.gear;
       const previousDamage = state.damage;
       let discovered = [];
@@ -828,8 +1020,8 @@
         logic.updateState(state, input, dt);
         discovered = logic.discoverLocations(profile, state.progress);
       }
-      if (window.JetWeapons) window.JetWeapons.update(state, input, dt);
-      if (activities && state.activity) {
+      if (!state.onFoot && window.JetWeapons) window.JetWeapons.update(state, input, dt);
+      if (activities && state.activity && !state.onFoot) {
         const previousStatus = state.activity.status;
         activities.updateActivity(state, dt, logic, profile);
         if (previousStatus !== state.activity.status) {
@@ -837,7 +1029,11 @@
           renderCareerPanels();
         }
       }
-      logic.recordDrive(profile, state, dt);
+      if (!state.onFoot) logic.recordDrive(profile, state, dt);
+      if (state.onFoot && now - lastFootSave > 5000) {
+        saveProfile();
+        lastFootSave = now;
+      }
       if (discovered.length) {
         customizationMessage = `Discovered ${discovered[0].name}`;
         saveProfile();
@@ -921,22 +1117,28 @@
     }
     if (event.code === 'KeyC' && !event.repeat) cycleCamera();
     if (event.code === 'KeyF' && !event.repeat) {
-      toggleFlight();
+      toggleVehicleOrFlight();
       event.preventDefault();
     }
-    if (event.code === 'KeyE' && !event.repeat && !(logic.getCar(state.carId).type === 'jet' && state.flying)) {
-      interactWithLandmark();
+    if (event.code === 'KeyE' && !event.repeat) {
+      if (state.onFoot) interactOnFoot();
+      else if (!(logic.getCar(state.carId).type === 'jet' && state.flying)) interactWithLandmark();
       event.preventDefault();
     }
+    if (event.code === 'KeyI' && !event.repeat) {
+      toggleInventory();
+      event.preventDefault();
+    }
+    if (event.code === 'Escape') closePanels();
     if (event.code === 'KeyX' && !event.repeat) {
       logic.toggleTransmission(state);
       ensureAudio();
     }
-    if ((event.code === 'ShiftLeft' || event.code === 'ShiftRight') && started && !state.gameOver && !(logic.getCar(state.carId).type === 'jet' && state.flying)) {
+    if ((event.code === 'ShiftLeft' || event.code === 'ShiftRight') && started && !state.gameOver && !state.onFoot && !(logic.getCar(state.carId).type === 'jet' && state.flying)) {
       if (!event.repeat) logic.shiftGear(state, 1);
       event.preventDefault();
     }
-    if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && started && !state.gameOver && !(logic.getCar(state.carId).type === 'jet' && state.flying)) {
+    if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && started && !state.gameOver && !state.onFoot && !(logic.getCar(state.carId).type === 'jet' && state.flying)) {
       if (!event.repeat) logic.shiftGear(state, -1);
       event.preventDefault();
     }
@@ -950,6 +1152,34 @@
       event.preventDefault();
     }
   });
+
+  const gameCanvas = document.getElementById('game');
+  if (gameCanvas) {
+    gameCanvas.addEventListener('pointerdown', (event) => {
+      if (!state.onFoot || !started || storeOpen || inventoryOpen) return;
+      input.fireQueued = true;
+      ensureAudio();
+      event.preventDefault();
+    });
+  }
+  if (ui.minimap) {
+    ui.minimap.addEventListener('click', (event) => {
+      if (!state.city || !window.CityEngine || !window.OnFoot) return;
+      const bounds = ui.minimap.getBoundingClientRect();
+      const clickX = logic.clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
+      const clickY = logic.clamp((event.clientY - bounds.top) / bounds.height, 0, 1);
+      const citySize = window.CityEngine.CITY_SIZE;
+      const candidates = window.OnFoot.getStores().filter((entry) => Math.hypot(entry.x / citySize - clickX, entry.z / citySize - clickY) < 0.06);
+      let store = candidates[0] || null;
+      if (candidates.length > 1) {
+        const currentIndex = candidates.findIndex((entry) => state.navigation && entry.id === state.navigation.storeId);
+        store = candidates[(currentIndex + 1) % candidates.length];
+      }
+      const navigation = window.OnFoot.setNavigation(state, store ? store.x : clickX * citySize, store ? store.z : clickY * citySize, store ? store.name : 'Map point');
+      navigation.storeId = store ? store.id : null;
+      updateUI();
+    });
+  }
 
   window.addEventListener('blur', resetInput);
   document.addEventListener('visibilitychange', () => {
@@ -997,6 +1227,10 @@
     ensureAudio();
   });
   ui.flight.addEventListener('click', toggleFlight);
+  if (ui.onFoot) ui.onFoot.addEventListener('click', toggleVehicleOrFlight);
+  if (ui.inventoryButton) ui.inventoryButton.addEventListener('click', toggleInventory);
+  if (ui.storeClose) ui.storeClose.addEventListener('click', closePanels);
+  if (ui.inventoryClose) ui.inventoryClose.addEventListener('click', closePanels);
   ui.camera.addEventListener('click', cycleCamera);
   ui.photoMode.addEventListener('click', () => {
     photoMode = !photoMode;

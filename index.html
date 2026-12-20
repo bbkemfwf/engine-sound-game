@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ultimate Racing</title>
-    <link rel="stylesheet" href="styles.css?v=26">
+    <link rel="stylesheet" href="styles.css?v=27">
   </head>
   <body class="menu-open">
     <main class="app">
       <nav id="main-menu" class="main-menu" aria-label="Main menu">
-        <p class="eyebrow">Ultimate Racing · Build 26</p>
+        <p class="eyebrow">Ultimate Racing · Build 27</p>
         <h1>Ultimate Racing</h1>
         <p>Explore the city, customize your collection, and track your career.</p>
         <div class="menu-actions">
@@ -20,7 +20,7 @@
         </div>
       </nav>
       <header class="hero">
-        <p class="eyebrow">Arcade audio driving · Build 26</p>
+        <p class="eyebrow">Arcade audio driving · Build 27</p>
         <h1>Ultimate Racing</h1>
         <p>Customize your vehicle, master the drift, and chase checkpoints in 3D.</p>
       </header>
@@ -85,6 +85,16 @@
           <span id="district-label">Old Town</span>
         </div>
         <div id="message" class="message" role="status">Choose a mode and press Start</div>
+        <div id="store-panel" class="game-panel" role="dialog" aria-label="Store" hidden>
+          <h3 id="store-title">Store</h3>
+          <div id="store-items"></div>
+          <button id="store-close" type="button">Close</button>
+        </div>
+        <div id="inventory-panel" class="game-panel" role="dialog" aria-label="Inventory" hidden>
+          <h3>Inventory</h3>
+          <div id="inventory-items"></div>
+          <button id="inventory-close" type="button">Close</button>
+        </div>
         <div class="controls-bar">
           <button id="start" class="primary" type="button">Start engine</button>
           <button id="menu-home" type="button">Main Menu</button>
@@ -105,6 +115,8 @@
           <button id="photo-mode" type="button">Photo Mode</button>
           <button id="transmission" type="button">Transmission: Auto</button>
           <button id="flight" type="button">Jet Flight</button>
+          <button id="on-foot" type="button">Exit car (F)</button>
+          <button id="inventory-button" type="button">Inventory (I)</button>
           <button id="fire-gun" data-control="gun" type="button">Gun (G)</button>
           <button id="fire-missile" data-control="missileQueued" type="button">Missile (R)</button>
           <button id="mute" type="button" aria-pressed="false">Sound: On</button>
@@ -256,8 +268,10 @@
           <li><kbd>Q</kbd>/<kbd>E</kbd> strafe the jet; <kbd>E</kbd> interacts on the ground</li>
           <li><kbd>Space</kbd> handbrake / alternate jet climb</li>
           <li><kbd>Shift</kbd> afterburner and <kbd>Ctrl</kbd> air-brake in flight; manual gears on cars</li>
-          <li><kbd>F</kbd> jet flight and landing gear</li>
-          <li><kbd>G</kbd> 250-round cannon and <kbd>R</kbd> missile; both reload automatically</li>
+          <li><kbd>F</kbd> enter/exit a car; toggle flight while driving the jet</li>
+          <li>On foot: <kbd>WASD</kbd> move, <kbd>Shift</kbd> sprint, <kbd>E</kbd> talk/store, <kbd>Space</kbd>/<kbd>G</kbd> fire, <kbd>R</kbd> reload, <kbd>I</kbd> inventory</li>
+          <li>Click the minimap to set directions; store icons show distance and direction guidance</li>
+          <li>In the jet: <kbd>G</kbd> 250-round cannon and <kbd>R</kbd> missile; both reload automatically</li>
           <li><kbd>C</kbd> switch chase, hood, and cinematic cameras</li>
           <li><kbd>X</kbd> toggle automatic/manual transmission</li>
           <li><kbd>M</kbd> mute or unmute</li>
@@ -266,26 +280,27 @@
         <p>Checkpoints award 100 points. The fighter jet costs 1,000 points. Rain reduces grip. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
-    <script src="config.js?v=26"></script>
-    <script src="capabilities.js?v=26"></script>
-    <script src="textures.js?v=26"></script>
-    <script src="environment.js?v=26"></script>
-    <script src="shadow-map.js?v=26"></script>
-    <script src="materials.js?v=26"></script>
-    <script src="geometry.js?v=26"></script>
-    <script src="lighting.js?v=26"></script>
-    <script src="vehicles.js?v=26"></script>
-    <script src="career.js?v=26"></script>
-    <script src="logic.js?v=26"></script>
-    <script src="weapons.js?v=26"></script>
-    <script src="activities.js?v=26"></script>
-    <script src="landmarks.js?v=26"></script>
-    <script src="rain.js?v=26"></script>
-    <script src="vehicle-mesh.js?v=26"></script>
-    <script src="road-mesh.js?v=26"></script>
-    <script src="city.js?v=26"></script>
-    <script src="renderer.js?v=26"></script>
-    <script src="software-renderer.js?v=26"></script>
-    <script src="game.js?v=26"></script>
+    <script src="config.js?v=27"></script>
+    <script src="capabilities.js?v=27"></script>
+    <script src="textures.js?v=27"></script>
+    <script src="environment.js?v=27"></script>
+    <script src="shadow-map.js?v=27"></script>
+    <script src="materials.js?v=27"></script>
+    <script src="geometry.js?v=27"></script>
+    <script src="lighting.js?v=27"></script>
+    <script src="vehicles.js?v=27"></script>
+    <script src="career.js?v=27"></script>
+    <script src="logic.js?v=27"></script>
+    <script src="weapons.js?v=27"></script>
+    <script src="activities.js?v=27"></script>
+    <script src="landmarks.js?v=27"></script>
+    <script src="rain.js?v=27"></script>
+    <script src="vehicle-mesh.js?v=27"></script>
+    <script src="onfoot.js?v=27"></script>
+    <script src="road-mesh.js?v=27"></script>
+    <script src="city.js?v=27"></script>
+    <script src="renderer.js?v=27"></script>
+    <script src="software-renderer.js?v=27"></script>
+    <script src="game.js?v=27"></script>
   </body>
 </html>

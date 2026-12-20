@@ -13,6 +13,7 @@ Severity follows the blueprint: blocker prevents startup/progress, critical caus
 - Renderer lifecycle is incomplete: there is no `dispose` or WebGL context-loss handler, and both renderers reach into `window.CityEngine` for scene data. Repeated context or scene transitions need a lifecycle test before advanced rendering is added.
 - Traffic and pedestrians use simplified road-axis movement and wrapping rather than a complete lane graph. Following, density, incidents, police pursuit, and recovery are implemented, but full lane changing, junction reservation, pedestrian route planning, and deterministic AI validation remain unfinished.
 - Vehicle designs are data-driven procedural interpretations, not licensed real-world scan meshes or fully authored interiors. Fuel, suspension, and damage use simplified gameplay approximations.
+- On-foot combat uses arcade segment hit detection and simple pedestrian behavior; it has no gore, enemy gun AI, or realistic ballistics.
 
 ## Minor / staged limitations
 
