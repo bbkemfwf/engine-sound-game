@@ -42,8 +42,13 @@ test('software renderer draws detailed city rain and road scenes', () => {
   renderer.render(jetState, { throttle: true }, 0, 16);
   const roadState = logic.createState('comet', 'time-trial');
   roadState.timeOfDay = 'day';
+  roadState.weather = 'clear';
+  context.fillCount = 0;
+  renderer.render(roadState, { throttle: true }, 0, 32);
+  const clearRoadFillCount = context.fillCount;
+  context.fillCount = 0;
   roadState.weather = 'rain';
   renderer.render(roadState, { throttle: true }, 0, 32);
   assert.ok(renderer);
-  assert.ok(context.fillCount > 0);
+  assert.ok(context.fillCount > clearRoadFillCount);
 });
