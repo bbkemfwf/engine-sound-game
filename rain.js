@@ -21,13 +21,15 @@
     return ((value % divisor) + divisor) % divisor;
   }
 
-  function addRain(data, center, time, addBox, addQuad) {
+  function addRain(data, center, time, addBox, addQuad, options = {}) {
+    const dropCount = Number.isFinite(options.dropCount) ? Math.max(0, Math.floor(options.dropCount)) : DROP_COUNT;
+    const splashCount = Number.isFinite(options.splashCount) ? Math.max(0, Math.floor(options.splashCount)) : SPLASH_COUNT;
     const centerX = Number.isFinite(center.x) ? center.x : 0;
     const centerY = Number.isFinite(center.y) ? center.y : 0;
     const centerZ = Number.isFinite(center.z) ? center.z : 0;
     const elapsed = Number.isFinite(time) ? time : 0;
     const baseY = Math.max(0, centerY - 4);
-    for (let index = 0; index < DROP_COUNT; index += 1) {
+    for (let index = 0; index < dropCount; index += 1) {
       const angle = hash(index, 1) * Math.PI * 2;
       const radius = 3 + hash(index, 2) * 45;
       const speed = 14 + hash(index, 3) * 10;
@@ -38,7 +40,7 @@
       const shade = 0.45 + hash(index, 6) * 0.25;
       addBox(data, [x, y + length / 2, z], [0.035, length, 0.035], [shade * 0.65, shade * 0.8, shade], M.RAIN_DROP);
     }
-    for (let index = 0; index < SPLASH_COUNT; index += 1) {
+    for (let index = 0; index < splashCount; index += 1) {
       const angle = hash(index, 11) * Math.PI * 2;
       const radius = 3 + hash(index, 12) * 40;
       const x = centerX + Math.cos(angle) * radius;

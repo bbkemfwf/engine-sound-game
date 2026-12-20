@@ -10,9 +10,12 @@
   const Rain = root.RainEngine || (typeof require === 'function' ? require('./rain.js') : null);
   const Geometry = root.Geometry || (typeof require === 'function' ? require('./geometry.js') : null);
   const Materials = root.GameMaterials || (typeof require === 'function' ? require('./materials.js') : null);
+  const Config = root.GameConfig || (typeof require === 'function' ? require('./config.js') : null);
+  const Activities = root.Activities || (typeof require === 'function' ? require('./activities.js') : null);
+  const Landmarks = root.Landmarks || (typeof require === 'function' ? require('./landmarks.js') : null);
   if (!CareerData) throw new Error('Career data failed to load');
   if (!Rain) throw new Error('Rain data failed to load');
-  if (!Geometry || !Materials) throw new Error('Graphics data failed to load');
+  if (!Geometry || !Materials || !Config || !Activities || !Landmarks) throw new Error('Graphics data failed to load');
   const M = Materials.MATERIALS;
   const emptyData = Geometry.emptyData;
   const addQuad = Geometry.addQuad;
@@ -82,15 +85,20 @@
     const horizontalDistance = Math.abs(z - nearestZ);
     const verticalHalf = nearestX % 1000 === 0 ? MAJOR_ROAD_HALF_WIDTH : ROAD_HALF_WIDTH;
     const horizontalHalf = nearestZ % 1000 === 0 ? MAJOR_ROAD_HALF_WIDTH : ROAD_HALF_WIDTH;
+    const bridge = Landmarks.isBridgeAt(x, z);
+    const roundabout = Landmarks.getRoundaboutAt(x, z);
     return {
-      onRoad: verticalDistance <= verticalHalf || horizontalDistance <= horizontalHalf,
+      onRoad: verticalDistance <= verticalHalf || horizontalDistance <= horizontalHalf || bridge || Boolean(roundabout),
       nearestX,
       nearestZ,
       verticalDistance,
       horizontalDistance,
       verticalHalf,
       horizontalHalf,
-      major: nearestX % 1000 === 0 || nearestZ % 1000 === 0
+      major: nearestX % 1000 === 0 || nearestZ % 1000 === 0,
+      bridge,
+      roundabout: Boolean(roundabout),
+      tunnel: Landmarks.isTunnelAt(x, z)
     };
   }
 
@@ -274,6 +282,47 @@
     return traffic;
   }
 
+  function createPolice() {
+    const positions = [[7500, 2600], [7500, 2400], [7000, 2500], [8000, 2500], [600, 600], [9000, 9000]];
+    return positions.map(([x, z], index) => ({
+      id: `police-${index + 1}`,
+      x,
+      z,
+      axis: index % 2 === 0 ? 'z' : 'x',
+      direction: index % 2 === 0 ? 1 : -1,
+      speed: 12 + index,
+      patrolX: x,
+      patrolZ: z,
+      color: [0.08, 0.08, 0.1],
+      phase: index * 0.7
+    }));
+  }
+
+  function createParkedVehicles() {
+    const vehicles = [];
+    for (let index = 0; index < 24; index += 1) {
+      const road = (index % 10) * BLOCK_SIZE;
+      const along = 250 + Math.floor(index / 10) * BLOCK_SIZE + (index % 3) * 70;
+      const side = index % 2 === 0 ? 1 : -1;
+      vehicles.push({
+        id: `parked-${index + 1}`,
+        x: road + side * (ROAD_HALF_WIDTH + 4),
+        z: along,
+        axis: 'z',
+        color: TRAFFIC_COLORS[index % TRAFFIC_COLORS.length]
+      });
+    }
+    return vehicles;
+  }
+
+  function createIncidents() {
+    return [
+      { id: 'incident-1', x: 2000, z: 1000, type: 'debris', timeLeft: 18, active: true },
+      { id: 'incident-2', x: 5000, z: 3000, type: 'breakdown', timeLeft: 24, active: true },
+      { id: 'incident-3', x: 8000, z: 7000, type: 'debris', timeLeft: 15, active: true }
+    ];
+  }
+
   function createCityState(baseState, position) {
     const start = position || { x: BLOCK_SIZE, z: BLOCK_SIZE, heading: 0 };
     const startX = Number.isFinite(Number(start.x)) ? Number(start.x) : BLOCK_SIZE;
@@ -288,7 +337,16 @@
       discovered: [],
       pedestrians: createPedestrians(),
       traffic: createTraffic(),
-      collisionCooldown: 0
+      police: createPolice(),
+      parkedVehicles: createParkedVehicles(),
+      incidents: createIncidents(),
+      fuel: 100,
+      nearbyLandmark: null,
+      insideLandmark: null,
+      parked: false,
+      inTunnel: false,
+      collisionCooldown: 0,
+      buildingCollisionCooldown: 0
     };
     if (baseState) baseState.city = city;
     return city;
@@ -339,14 +397,24 @@
   }
 
   function updateTraffic(city, state, dt) {
-    city.collisionCooldown = Math.max(0, city.collisionCooldown - dt);
     city.traffic.forEach((vehicle) => {
+      const district = getDistrictAt(vehicle.x, vehicle.z);
+      const density = district.id === 'highway' ? 1 : district.id === 'downtown' || district.id === 'financial' ? 0.8 : 0.6;
+      vehicle.active = hash(vehicle.id, Math.floor(city.elapsed / 30), 91) < density;
+      if (!vehicle.active) return;
       const nearestX = Math.round(vehicle.x / BLOCK_SIZE) * BLOCK_SIZE;
       const nearestZ = Math.round(vehicle.z / BLOCK_SIZE) * BLOCK_SIZE;
       const nearIntersection = Math.abs(vehicle.x - nearestX) < 14 && Math.abs(vehicle.z - nearestZ) < 14;
       let stopped = nearIntersection && trafficLightRed(nearestX, nearestZ, vehicle.axis, city.elapsed);
       const forwardX = vehicle.axis === 'x' ? vehicle.direction : 0;
       const forwardZ = vehicle.axis === 'z' ? vehicle.direction : 0;
+      const leader = city.traffic.find((other) => {
+        if (other === vehicle || other.axis !== vehicle.axis || other.road !== vehicle.road || other.direction !== vehicle.direction) return false;
+        const gap = (other.x - vehicle.x) * forwardX + (other.z - vehicle.z) * forwardZ;
+        return gap > 0 && gap < 12 + vehicle.speed * 0.6;
+      });
+      if (leader) stopped = true;
+      if (city.incidents.some((incident) => incident.active && Math.hypot(incident.x - vehicle.x, incident.z - vehicle.z) < 24)) stopped = true;
       const playerDX = city.x - vehicle.x;
       const playerDZ = city.z - vehicle.z;
       const ahead = playerDX * forwardX + playerDZ * forwardZ;
@@ -367,19 +435,137 @@
     });
   }
 
-  function updateState(state, input, dt, logic) {
+  function updatePolice(city, state, dt) {
+    const pursuing = state.activity && state.activity.id === 'police-pursuit' && state.activity.status === 'active';
+    city.police.forEach((officer) => {
+      const targetX = pursuing ? city.x : officer.patrolX + Math.sin(city.elapsed * 0.25 + officer.phase) * 120;
+      const targetZ = pursuing ? city.z : officer.patrolZ + Math.cos(city.elapsed * 0.2 + officer.phase) * 120;
+      const dx = targetX - officer.x;
+      const dz = targetZ - officer.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > 2) {
+        const speed = pursuing ? 18 : 6;
+        officer.x = clamp(officer.x + dx / distance * speed * dt, 5, CITY_SIZE - 5);
+        officer.z = clamp(officer.z + dz / distance * speed * dt, 5, CITY_SIZE - 5);
+      }
+      if (pursuing && distance < 3.2 && city.collisionCooldown <= 0 && (state.altitude || 0) < 2) {
+        city.collisionCooldown = 1;
+        state.speed *= 0.7;
+        state.damage = clamp(state.damage + 3, 0, 100);
+        state.message = 'Police contact — break away!';
+        state.messageTime = 1.5;
+      }
+    });
+  }
+
+  function updateIncidents(city, state, dt) {
+    city.incidents.forEach((incident) => {
+      if (!incident.active) return;
+      incident.timeLeft -= dt;
+      if (incident.timeLeft <= 0) {
+        incident.active = false;
+        if (Math.hypot(incident.x - city.x, incident.z - city.z) < 80) {
+          state.message = 'Road incident cleared';
+          state.messageTime = 2;
+        }
+        return;
+      }
+      if (Math.hypot(incident.x - city.x, incident.z - city.z) < 18 && Math.abs(state.speed) > 8 && city.collisionCooldown <= 0) {
+        city.collisionCooldown = 1;
+        state.speed *= 0.7;
+        state.damage = clamp(state.damage + 3, 0, 100);
+        state.message = 'Road incident collision!';
+        state.messageTime = 1.5;
+      }
+    });
+  }
+
+  function interactWithLandmark(state) {
+    const city = state.city;
+    if (!city) return null;
+    if (city.insideLandmark) {
+      const landmark = Landmarks.getLandmark(city.insideLandmark);
+      city.insideLandmark = null;
+      if (city.returnPosition) {
+        city.x = city.returnPosition.x;
+        city.z = city.returnPosition.z;
+        city.heading = city.returnPosition.heading;
+      }
+      state.speed = 0;
+      state.message = `Exited ${landmark ? landmark.name : 'building'}`;
+      state.messageTime = 2;
+      return landmark;
+    }
+    const landmark = Landmarks.getNearbyLandmark(city.x, city.z);
+    city.nearbyLandmark = landmark;
+    if (!landmark) return null;
+    if (landmark.type === 'parking') {
+      city.parked = !city.parked;
+      state.speed = 0;
+      state.message = city.parked ? `Parked at ${landmark.name}` : `Left ${landmark.name}`;
+    } else if (landmark.enterable) {
+      city.returnPosition = { x: city.x, z: city.z, heading: city.heading };
+      city.insideLandmark = landmark.id;
+      city.x = landmark.interior.x;
+      city.z = landmark.interior.z;
+      state.speed = 0;
+      state.message = `Entered ${landmark.name}`;
+    } else if (landmark.type === 'petrol') {
+      city.fuel = 100;
+      state.message = `${landmark.name} — tank full`;
+    } else if (landmark.type === 'dealership') {
+      state.message = `${landmark.name} — 10% garage discount active`;
+    } else {
+      state.message = landmark.name;
+    }
+    state.messageTime = 3;
+    return landmark;
+  }
+
+  function updateStateStep(state, input, dt, logic) {
     if (state.gameOver) return state;
     if (!state.city) createCityState(state);
     const city = state.city;
-    const step = clamp(dt, 0, 0.05);
+    if (city.parked || city.insideLandmark) {
+      state.speed = 0;
+      return state;
+    }
+    const maxDelta = Number.isFinite(state.physicsMaxDelta) ? state.physicsMaxDelta : 0.05;
+    const step = clamp(dt, 0, maxDelta);
     const car = logic.customizationStats(logic.getCar(state.carId), state.customization);
+    const previousGear = state.gear;
     const throttle = input.throttle ? 1 : 0;
     const brake = input.brake ? 1 : 0;
     const handbrake = input.handbrake ? 1 : 0;
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    state.collisionCooldown = Math.max(0, (state.collisionCooldown || 0) - step);
+    city.buildingCollisionCooldown = Math.max(0, (city.buildingCollisionCooldown || 0) - step);
+    state.absActive = false;
+    state.tractionActive = false;
+    const speedRatio = clamp(Math.abs(state.speed) / Math.max(car.maxSpeed, 1), 0, 1);
+    const drivetrain = car.drivetrain || 'awd';
+    const rainAmount = Number.isFinite(state.rainIntensity) ? state.rainIntensity : state.weather === 'rain' ? 1 : 0;
+    const fogAmount = Number.isFinite(state.fogIntensity) ? state.fogIntensity : state.weather === 'fog' ? 1 : 0;
+    const surfaceTarget = state.offRoad ? 0.55 : clamp(1 - rainAmount * 0.22 - fogAmount * 0.1, 0.55, 1);
+    state.gripLevel += (surfaceTarget - state.gripLevel) * Math.min(1, step * 3);
+    const drivetrainTraction = drivetrain === 'fwd' ? 0.92 : drivetrain === 'rwd' ? 1 : 1.06;
     let acceleration = -0.25 - state.speed * 0.015;
-    if (throttle) acceleration += car.acceleration * (1 - state.speed / car.maxSpeed);
-    if (brake) acceleration -= state.speed > 0.2 ? car.brake : 3;
+    if (throttle) {
+      let drive = car.acceleration * (1 - state.speed / car.maxSpeed) * drivetrainTraction * (city.fuel > 0 ? 1 : 0.25);
+      if (state.tractionControl && Math.abs(state.lateralVelocity) > 2.5 && speedRatio < 0.8) {
+        drive *= 0.72;
+        state.tractionActive = true;
+      }
+      acceleration += drive;
+    }
+    if (brake) {
+      let brakeForce = state.speed > 0.2 ? car.brake : 3;
+      if (state.abs && state.speed > 0.2 && state.gripLevel < 0.95) {
+        brakeForce *= 0.9;
+        state.absActive = true;
+      }
+      acceleration -= brakeForce;
+    }
     if (handbrake) acceleration -= state.speed * 0.35;
     state.speed = clamp(state.speed + acceleration * step, -car.maxSpeed * 0.25, car.maxSpeed);
     logic.updateFlight(state, input, step, car);
@@ -388,8 +574,17 @@
     const previousZ = city.z;
     const speedFactor = clamp(Math.abs(state.speed) / 8, 0, 1);
     const steeringDirection = state.speed < -0.2 ? -1 : 1;
-    const grip = car.grip * (handbrake ? 0.55 : 1) * (state.offRoad ? 0.65 : 1) * (state.weather === 'rain' ? 0.75 : 1);
-    if (!airborne) city.heading -= steer * steeringDirection * (0.35 + Math.abs(state.speed) * 0.018) * car.handling * grip * speedFactor * (handbrake ? 1.45 : 1) * step;
+    const targetTransfer = (brake ? 1 : throttle ? -0.6 : 0) * speedRatio;
+    state.weightTransfer += (targetTransfer - state.weightTransfer) * Math.min(1, step * 4);
+    const drivetrainGrip = drivetrain === 'fwd' ? 0.96 : drivetrain === 'rwd' ? 1 : 1.04;
+    const grip = car.grip * state.gripLevel * drivetrainGrip * (handbrake ? 0.55 : 1) * (1 - Math.abs(state.weightTransfer) * 0.05);
+    let steeringGrip = grip;
+    if (drivetrain === 'fwd') steeringGrip *= 1 - throttle * speedRatio * 0.18;
+    if (drivetrain === 'rwd') steeringGrip *= 1 + throttle * speedRatio * 0.1;
+    if (drivetrain === 'awd') steeringGrip *= 1.03;
+    if (!airborne) city.heading -= steer * steeringDirection * (0.35 + Math.abs(state.speed) * 0.018) * car.handling * steeringGrip * speedFactor * (handbrake ? 1.45 : 1) * step;
+    if (!airborne && drivetrain === 'rwd' && throttle && steer) city.heading -= steer * speedRatio * car.drift * 0.12 * step;
+    state.slip = clamp(Math.abs(state.lateralVelocity) / (2 + Math.abs(state.speed) * 0.15), 0, 1);
     city.x += Math.sin(city.heading) * state.speed * step;
     city.z += Math.cos(city.heading) * state.speed * step;
     if (airborne) {
@@ -400,22 +595,37 @@
       city.x = clamp(city.x, 10, CITY_SIZE - 10);
       city.z = clamp(city.z, 10, CITY_SIZE - 10);
       state.speed *= 0.4;
-      state.damage = clamp(state.damage + 4, 0, 100);
-      state.message = 'City boundary';
-      state.messageTime = 1.5;
+      if (city.buildingCollisionCooldown <= 0) {
+        state.damage = clamp(state.damage + 4, 0, 100);
+        state.message = 'City boundary';
+        state.messageTime = 1.5;
+        city.buildingCollisionCooldown = 0.5;
+      }
     } else if (!airborne && collidesWithBuilding(city.x, city.z)) {
       city.x = previousX;
       city.z = previousZ;
       state.speed *= 0.2;
-      state.damage = clamp(state.damage + 6, 0, 100);
-      state.message = 'Building collision!';
-      state.messageTime = 1.5;
+      if (city.buildingCollisionCooldown <= 0) {
+        state.damage = clamp(state.damage + 6, 0, 100);
+        state.message = 'Building collision!';
+        state.messageTime = 1.5;
+        city.buildingCollisionCooldown = 0.5;
+      }
     }
     const road = getRoadInfo(city.x, city.z);
     state.offRoad = !airborne && !road.onRoad;
     if (state.offRoad) {
       state.speed *= Math.pow(0.85, step);
       state.damage = clamp(state.damage + step * 1.5, 0, 100);
+    }
+    city.nearbyLandmark = Landmarks.getNearbyLandmark(city.x, city.z);
+    city.inTunnel = road.tunnel;
+    if (city.nearbyLandmark && city.nearbyLandmark.type === 'petrol' && Math.abs(state.speed) < 2) {
+      city.fuel = Math.min(100, city.fuel + step * 25);
+      state.message = 'Refuelling — stand still to fill the tank';
+      state.messageTime = 1;
+    } else if (throttle && city.fuel > 0) {
+      city.fuel = Math.max(0, city.fuel - step * (0.05 + speedRatio * 0.15));
     }
     state.drifting = Boolean(!airborne && handbrake && Math.abs(steer) > 0 && Math.abs(state.speed) > 10);
     if (state.drifting) {
@@ -429,6 +639,8 @@
     state.progress += Math.abs(state.speed) * step;
     updatePedestrians(city, state, step);
     updateTraffic(city, state, step);
+    updatePolice(city, state, step);
+    updateIncidents(city, state, step);
     while (state.progress >= state.nextCheckpoint) {
       state.checkpoints += 1;
       state.nextCheckpoint += logic.CHECKPOINT_INTERVAL;
@@ -439,6 +651,7 @@
       state.gear = state.speed < -0.2 ? -1 : state.speed < 0.2 && !throttle ? 0 : logic.automaticGear(state.speed, car.maxSpeed);
     }
     state.rpm = logic.rpmFor(state.speed, state.gear, car.maxSpeed);
+    logic.updatePresentation(state, input, step, car, previousGear);
     const district = getDistrictAt(city.x, city.z);
     if (district.name !== city.district) {
       city.district = district.name;
@@ -446,6 +659,18 @@
       state.messageTime = 2.5;
     }
     state.messageTime = Math.max(0, state.messageTime - step);
+    return state;
+  }
+
+  function updateState(state, input, dt, logic) {
+    const maxDelta = Number.isFinite(state.physicsMaxDelta) ? state.physicsMaxDelta : 0.05;
+    let remaining = clamp(dt, 0, maxDelta);
+    const fixedStep = 1 / 60;
+    while (remaining > 0 && !state.gameOver) {
+      const step = Math.min(fixedStep, remaining);
+      updateStateStep(state, input, step, logic);
+      remaining -= step;
+    }
     return state;
   }
 
@@ -469,6 +694,10 @@
       const orbit = Math.sin(now * 0.0003) * 4;
       eye = [city.x + rightX * (7 + orbit) - forwardX * 5, 4.2, city.z + rightZ * (7 + orbit) - forwardZ * 5];
       target = [city.x, 0.8, city.z + forwardZ * 2];
+    } else if (cameraMode === 4) {
+      eye = [city.x + forwardX * 0.35, 1.25, city.z + forwardZ * 0.35];
+      target = [city.x + forwardX * 18, 1.1, city.z + forwardZ * 18];
+      fov = Math.PI / 2.5;
     } else if (cameraMode === 3) {
       const photo = state.photo || {};
       const zoom = photo.zoom || 1;
@@ -612,11 +841,88 @@
     addBox(data, [tree.x + tree.size * 0.55, 4.2, tree.z], [tree.size * 1.1, tree.size * 1.1, tree.size * 1.1], [0.1, 0.38, 0.14], M.VEGETATION);
   }
 
+  function addInteriorMesh(data, landmark) {
+    const x = landmark.interior.x;
+    const z = landmark.interior.z;
+    addBox(data, [x, -0.05, z], [80, 0.1, 80], [0.18, 0.18, 0.2], M.CONCRETE);
+    addBox(data, [x - 40, 2.5, z], [1, 5, 80], [0.25, 0.26, 0.3], M.BUILDING);
+    addBox(data, [x + 40, 2.5, z], [1, 5, 80], [0.25, 0.26, 0.3], M.BUILDING);
+    addBox(data, [x, 2.5, z - 40], [80, 5, 1], [0.25, 0.26, 0.3], M.BUILDING);
+    addBox(data, [x, 2.5, z + 40], [80, 5, 1], [0.25, 0.26, 0.3], M.BUILDING);
+    addBox(data, [x, 5, z], [80, 0.2, 80], [0.15, 0.16, 0.2], M.CONCRETE);
+    for (let index = -2; index <= 2; index += 1) addBox(data, [x + index * 12, 4.7, z], [3, 0.15, 3], [1, 0.85, 0.5], M.EMISSIVE);
+    addBox(data, [x, 0.65, z - 20], [12, 0.7, 4], [0.4, 0.08, 0.08], M.PAINT_METALLIC);
+    addBox(data, [x, 1.25, z - 20], [9, 0.55, 2], [0.06, 0.14, 0.22], M.GLASS);
+  }
+
+  function addLandmarkMeshes(data, city) {
+    Landmarks.LANDMARKS.forEach((landmark) => {
+      if (Math.hypot(landmark.x - city.x, landmark.z - city.z) > VIEW_DISTANCE + landmark.radius) return;
+      const x = landmark.x;
+      const z = landmark.z;
+      if (landmark.type === 'petrol') {
+        addBox(data, [x, 4.5, z], [24, 0.5, 16], [0.75, 0.75, 0.72], M.CONCRETE);
+        addBox(data, [x - 6, 1.2, z], [1.2, 2.4, 1.2], [0.8, 0.1, 0.05], M.EMISSIVE);
+        addBox(data, [x + 6, 1.2, z], [1.2, 2.4, 1.2], [0.8, 0.1, 0.05], M.EMISSIVE);
+        addBox(data, [x, 5.2, z], [8, 1.2, 0.4], [0.05, 0.65, 0.95], M.EMISSIVE);
+      } else if (landmark.type === 'dealership') {
+        addBox(data, [x, 2.5, z], [34, 5, 24], [0.18, 0.22, 0.28], M.BUILDING);
+        addBox(data, [x, 2, z + 12.2], [28, 3.5, 0.2], [0.06, 0.18, 0.28], M.GLASS);
+        addBox(data, [x - 8, 0.65, z + 18], [4, 0.7, 7], [0.8, 0.1, 0.1], M.PAINT_METALLIC);
+        addBox(data, [x + 8, 0.65, z + 18], [4, 0.7, 7], [0.1, 0.3, 0.8], M.PAINT_METALLIC);
+      } else if (landmark.type === 'parking') {
+        for (let level = 0; level < 3; level += 1) {
+          addBox(data, [x, level * 3, z], [42, 0.25, 34], [0.28, 0.29, 0.32], M.CONCRETE);
+          [-18, 18].forEach((offset) => addBox(data, [x + offset, level * 3 + 1.5, z], [1, 3, 1], [0.35, 0.36, 0.4], M.METAL));
+        }
+        addBox(data, [x, 10, z + 17], [8, 2, 0.4], [0.05, 0.65, 0.95], M.EMISSIVE);
+      } else if (landmark.type === 'tunnel') {
+        for (let offset = -landmark.length / 2; offset < landmark.length / 2; offset += 60) {
+          addBox(data, [x, 5, z + offset + 30], [70, 1, 60], [0.18, 0.19, 0.22], M.CONCRETE);
+          addBox(data, [x - 35, 2.5, z + offset + 30], [2, 5, 60], [0.25, 0.26, 0.3], M.CONCRETE);
+          addBox(data, [x + 35, 2.5, z + offset + 30], [2, 5, 60], [0.25, 0.26, 0.3], M.CONCRETE);
+          addBox(data, [x, 4.4, z + offset + 30], [4, 0.15, 2], [1, 0.85, 0.5], M.EMISSIVE);
+        }
+      } else if (landmark.type === 'bridge') {
+        if (landmark.axis === 'x') {
+          addBox(data, [x, -0.05, z], [landmark.length, 0.4, 70], [0.16, 0.17, 0.2], M.ASPHALT);
+          addBox(data, [x, 0.8, z - 35], [landmark.length, 1.2, 1], [0.35, 0.36, 0.4], M.METAL);
+          addBox(data, [x, 0.8, z + 35], [landmark.length, 1.2, 1], [0.35, 0.36, 0.4], M.METAL);
+        } else {
+          addBox(data, [x, -0.05, z], [70, 0.4, landmark.length], [0.16, 0.17, 0.2], M.ASPHALT);
+        }
+      } else if (landmark.type === 'roundabout') {
+        const segments = 32;
+        for (let index = 0; index < segments; index += 1) {
+          const angle0 = index / segments * Math.PI * 2;
+          const angle1 = (index + 1) / segments * Math.PI * 2;
+          const point = (radius, angle) => [x + Math.cos(angle) * radius, 0.02, z + Math.sin(angle) * radius];
+          addQuad(data, point(70, angle0), point(120, angle0), point(120, angle1), point(70, angle1), [0.16, 0.17, 0.2], M.ASPHALT);
+        }
+        addBox(data, [x, 0.15, z], [55, 0.3, 55], [0.08, 0.25, 0.1], M.VEGETATION);
+        addBox(data, [x, 2.5, z], [3, 5, 3], [0.35, 0.36, 0.4], M.METAL);
+      } else if (landmark.type === 'highway') {
+        addBox(data, [x - 18, 3, z], [1, 6, 1], [0.35, 0.36, 0.4], M.METAL);
+        addBox(data, [x + 18, 3, z], [1, 6, 1], [0.35, 0.36, 0.4], M.METAL);
+        addBox(data, [x, 6, z], [38, 1, 1], [0.35, 0.36, 0.4], M.METAL);
+        addBox(data, [x, 6.5, z], [16, 2.5, 0.3], [0.05, 0.35, 0.65], M.EMISSIVE);
+      } else if (landmark.enterable) {
+        addBox(data, [x, 2.5, z + 20], [16, 5, 0.5], [0.06, 0.18, 0.28], M.GLASS);
+        addBox(data, [x, 5.2, z + 21], [12, 1, 0.5], [0.95, 0.65, 0.1], M.EMISSIVE);
+      }
+    });
+  }
+
   function buildWorldMesh(state, time = 0) {
     const data = emptyData();
     const city = state.city;
     if (!city) return data;
     city.timeOfDay = state.timeOfDay;
+    if (city.insideLandmark) {
+      const landmark = Landmarks.getLandmark(city.insideLandmark);
+      if (landmark) addInteriorMesh(data, landmark);
+      return data;
+    }
     const groundSegment = 40;
     const groundMinX = Math.floor((city.x - VIEW_DISTANCE) / groundSegment) * groundSegment;
     const groundMinZ = Math.floor((city.z - VIEW_DISTANCE) / groundSegment) * groundSegment;
@@ -637,6 +943,7 @@
       }
     }
     addRoadMesh(data, city);
+    addLandmarkMeshes(data, city);
     const features = getNearbyFeatures(city.x, city.z);
     features.buildings.forEach((building) => addBuilding(data, building, state));
     features.trees.forEach((tree) => addTree(data, tree));
@@ -648,6 +955,13 @@
       addBox(data, [location.x + 5, 1.5, location.z], [0.45, 3, 0.45], color, M.EMISSIVE);
       addBox(data, [location.x, 3.1, location.z], [10.5, 0.35, 0.45], color, M.EMISSIVE);
     });
+    Activities.ACTIVITIES.forEach((activity) => {
+      if (Math.hypot(activity.x - city.x, activity.z - city.z) > VIEW_DISTANCE) return;
+      const active = state.activity && state.activity.id === activity.id;
+      const color = active ? [0.95, 0.35, 0.05] : [0.05, 0.65, 0.95];
+      addBox(data, [activity.x, 2, activity.z], [0.35, 4, 0.35], color, M.EMISSIVE);
+      addBox(data, [activity.x, 4.2, activity.z], [2.5, 0.25, 0.25], color, M.EMISSIVE);
+    });
     city.pedestrians.forEach((pedestrian) => {
       if (Math.hypot(pedestrian.x - city.x, pedestrian.z - city.z) > VIEW_DISTANCE) return;
       const stride = Math.sin(city.elapsed * pedestrian.speed * 5 + pedestrian.phase) * 0.18;
@@ -658,7 +972,7 @@
       addBox(data, [pedestrian.x, 1.85, pedestrian.z], [0.36, 0.36, 0.36], pedestrian.skin, M.SKIN);
     });
     city.traffic.forEach((vehicle) => {
-      if (Math.hypot(vehicle.x - city.x, vehicle.z - city.z) > VIEW_DISTANCE) return;
+      if (vehicle.active === false || Math.hypot(vehicle.x - city.x, vehicle.z - city.z) > VIEW_DISTANCE) return;
       const width = vehicle.axis === 'x' ? 4 : 1.8;
       const depth = vehicle.axis === 'x' ? 1.8 : 4;
       addBox(data, [vehicle.x, 0.025, vehicle.z], [width * 1.15, 0.04, depth * 1.15], [0.02, 0.025, 0.03], M.GROUND);
@@ -667,14 +981,42 @@
       addBox(data, [vehicle.x - width * 0.32, 0.35, vehicle.z + depth * 0.3], [0.25, 0.55, 0.55], [0.018, 0.02, 0.025], M.RUBBER);
       addBox(data, [vehicle.x + width * 0.32, 0.35, vehicle.z - depth * 0.3], [0.25, 0.55, 0.55], [0.018, 0.02, 0.025], M.RUBBER);
     });
-    if (state.weather === 'rain') {
-      for (let index = 0; index < 18; index += 1) {
+    city.parkedVehicles.forEach((vehicle) => {
+      if (Math.hypot(vehicle.x - city.x, vehicle.z - city.z) > VIEW_DISTANCE) return;
+      addBox(data, [vehicle.x, 0.65, vehicle.z], [1.8, 0.7, 4], vehicle.color, M.PAINT_METALLIC);
+      addBox(data, [vehicle.x, 1.25, vehicle.z], [1.35, 0.55, 2], [0.06, 0.14, 0.22], M.GLASS);
+    });
+    city.police.forEach((officer) => {
+      if (Math.hypot(officer.x - city.x, officer.z - city.z) > VIEW_DISTANCE) return;
+      addBox(data, [officer.x, 0.65, officer.z], [1.9, 0.7, 4.2], officer.color, M.PAINT_METALLIC);
+      addBox(data, [officer.x, 1.25, officer.z], [1.4, 0.55, 2.1], [0.06, 0.14, 0.22], M.GLASS);
+      const red = Math.floor(city.elapsed * 4 + officer.phase) % 2 === 0;
+      addBox(data, [officer.x - 0.35, 1.65, officer.z], [0.25, 0.16, 0.35], red ? [1, 0.05, 0.05] : [0.1, 0.1, 0.12], M.EMISSIVE);
+      addBox(data, [officer.x + 0.35, 1.65, officer.z], [0.25, 0.16, 0.35], red ? [0.1, 0.1, 0.12] : [0.05, 0.2, 1], M.EMISSIVE);
+    });
+    city.incidents.forEach((incident) => {
+      if (!incident.active || Math.hypot(incident.x - city.x, incident.z - city.z) > VIEW_DISTANCE) return;
+      if (incident.type === 'debris') {
+        addBox(data, [incident.x, 0.25, incident.z], [1.2, 0.5, 0.8], [0.3, 0.25, 0.2], M.CONCRETE);
+        addBox(data, [incident.x + 2, 0.45, incident.z], [0.35, 0.9, 0.35], [0.95, 0.35, 0.05], M.EMISSIVE);
+      } else {
+        addBox(data, [incident.x, 0.65, incident.z], [1.8, 0.7, 4], [0.25, 0.25, 0.28], M.PAINT_MATTE);
+        addBox(data, [incident.x, 1.5, incident.z], [0.3, 0.2, 0.3], [1, 0.4, 0.05], M.EMISSIVE);
+      }
+    });
+    const rainAmount = clamp(Number.isFinite(state.rainIntensity) ? state.rainIntensity : state.weather === 'rain' ? 1 : 0, 0, 1);
+    if (rainAmount > 0.05) {
+      for (let index = 0; index < Math.ceil(18 * rainAmount); index += 1) {
         const puddleX = city.x + (hash(index, 41, 51) - 0.5) * VIEW_DISTANCE * 1.5;
         const puddleZ = city.z + (hash(index, 43, 52) - 0.5) * VIEW_DISTANCE * 1.5;
         if (!isRoadAt(puddleX, puddleZ)) continue;
         addQuad(data, [puddleX - 3, 0.05, puddleZ - 1.5], [puddleX + 3, 0.05, puddleZ - 1.5], [puddleX + 3, 0.05, puddleZ + 1.5], [puddleX - 3, 0.05, puddleZ + 1.5], [0.08, 0.12, 0.16], M.WATER);
       }
-      Rain.addRain(data, { x: city.x, y: state.altitude || 0, z: city.z }, time, addBox, addQuad);
+      const quality = Config.getQualityPreset(state.quality);
+      Rain.addRain(data, { x: city.x, y: state.altitude || 0, z: city.z }, time, addBox, addQuad, {
+        dropCount: Math.floor(quality.rainDrops * rainAmount),
+        splashCount: Math.floor(quality.rainSplashes * rainAmount)
+      });
     }
     return data;
   }
@@ -687,6 +1029,7 @@
     VIEW_DISTANCE,
     DISTRICTS,
     CITY_LOCATIONS,
+    LANDMARKS: Landmarks.LANDMARKS,
     getDistrictAt,
     getRoadInfo,
     isRoadAt,
@@ -694,7 +1037,13 @@
     getNearbyFeatures,
     collidesWithBuilding,
     createCityState,
+    createPolice,
+    createParkedVehicles,
+    createIncidents,
+    interactWithLandmark,
     updateState,
+    updatePolice,
+    updateIncidents,
     getNearbyLocations,
     getCamera,
     buildWorldMesh,

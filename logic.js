@@ -31,6 +31,10 @@
       rims: 'sport',
       spoiler: false,
       bodyKit: 'stock',
+      tint: 'stock',
+      livery: 'stock',
+      interior: 'stock',
+      exhaust: 0,
       engine: 0,
       brakes: 0,
       suspension: 0,
@@ -69,19 +73,20 @@
     const brakes = customization.brakes || 0;
     const suspension = customization.suspension || 0;
     const tyres = customization.tyres || 0;
+    const handlingTrim = car.handlingTrim || 1;
     return {
       ...car,
       maxSpeed: car.maxSpeed * (1 + engine * 0.06),
       acceleration: car.acceleration * (1 + engine * 0.08),
       brake: car.brake * (1 + brakes * 0.08),
-      handling: car.handling * (1 + suspension * 0.04 + tyres * 0.03),
-      grip: car.grip * (1 + tyres * 0.06),
+      handling: car.handling * (1 + suspension * 0.04 + tyres * 0.03) * handlingTrim,
+      grip: car.grip * (1 + tyres * 0.06) * handlingTrim,
       weight: car.weight * (1 - suspension * 0.02)
     };
   }
 
   function purchaseUpgrade(profile, type) {
-    const costs = { engine: 300, brakes: 200, suspension: 200, tyres: 200 };
+    const costs = { engine: 300, brakes: 200, suspension: 200, tyres: 200, exhaust: 250 };
     if (!costs[type] || !profile.customization) return false;
     const current = profile.customization[type] || 0;
     if (current >= 3 || profile.money < costs[type]) return false;
@@ -118,13 +123,14 @@
     return owned.includes(carId);
   }
 
-  function purchaseVehicle(profile, carId) {
+  function purchaseVehicle(profile, carId, discount = 0) {
     const car = getCar(carId);
     if (car.id === CARS[0].id || isCarUnlocked(carId, false, profile)) return false;
     if (car.type === 'jet') return purchaseJet(profile);
     if (!Array.isArray(profile.ownedVehicles)) profile.ownedVehicles = [];
-    if (profile.money < car.price) return false;
-    profile.money -= car.price;
+    const price = Math.max(0, Math.round(car.price * (1 - clamp(discount, 0, 0.5))));
+    if (profile.money < price) return false;
+    profile.money -= price;
     profile.ownedVehicles.push(car.id);
     return true;
   }
@@ -186,6 +192,25 @@
       drifting: false,
       damage: 0,
       suspension: 0,
+      wheelRotation: 0,
+      steeringAngle: 0,
+      bodyRoll: 0,
+      bodyPitch: 0,
+      brakeLights: false,
+      reverseLights: false,
+      indicator: 0,
+      blinkOn: true,
+      exhaustPulse: 0,
+      headlights: true,
+      elapsed: 0,
+      absActive: false,
+      tractionActive: false,
+      abs: true,
+      tractionControl: true,
+      gripLevel: 1,
+      slip: 0,
+      weightTransfer: 0,
+      collisionCooldown: 0,
       altitude: 0,
       verticalSpeed: 0,
       flightStrafe: 0,
@@ -266,29 +291,85 @@
     }
   }
 
-  function updateState(state, input, dt) {
+  function updatePresentation(state, input, step, car, previousGear) {
+    const speedRatio = clamp(Math.abs(state.speed) / Math.max(car.maxSpeed, 1), 0, 1);
+    const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    state.elapsed = (state.elapsed || 0) + step;
+    const targetSteering = steer * 0.42 * (1 - speedRatio * 0.55);
+    state.steeringAngle += (targetSteering - state.steeringAngle) * Math.min(1, step * 8);
+    const wheelRadius = car.model && car.model.wheelSize ? car.model.wheelSize : 0.65;
+    state.wheelRotation = ((state.wheelRotation || 0) + state.speed * step / wheelRadius) % (Math.PI * 2);
+    const targetRoll = -steer * speedRatio * 0.09 * (car.handling || 1);
+    const targetPitch = (input.brake ? -0.055 : input.throttle ? 0.035 : 0) * speedRatio;
+    state.bodyRoll += (targetRoll - state.bodyRoll) * Math.min(1, step * 5);
+    state.bodyPitch += (targetPitch - state.bodyPitch) * Math.min(1, step * 5);
+    state.brakeLights = Boolean(input.brake && state.speed > 0.2);
+    state.reverseLights = state.speed < -0.2;
+    state.indicator = steer;
+    state.blinkOn = Math.floor(state.elapsed * 3) % 2 === 0;
+    const shifted = previousGear !== undefined && previousGear !== state.gear;
+    state.exhaustPulse = input.throttle ? clamp(0.2 + speedRatio * 0.8 + (shifted ? 0.35 : 0), 0, 1) : Math.max(0, (state.exhaustPulse || 0) - step * 2);
+    state.headlights = state.headlights !== false;
+  }
+
+  function updateStateStep(state, input, dt) {
     if (state.gameOver) return state;
-    const step = clamp(dt, 0, 0.05);
+    const maxDelta = Number.isFinite(state.physicsMaxDelta) ? state.physicsMaxDelta : 0.05;
+    const step = clamp(dt, 0, maxDelta);
     const car = customizationStats(getCar(state.carId), state.customization);
+    const previousGear = state.gear;
     const throttle = input.throttle ? 1 : 0;
     const brake = input.brake ? 1 : 0;
     const handbrake = input.handbrake ? 1 : 0;
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    state.collisionCooldown = Math.max(0, (state.collisionCooldown || 0) - step);
+    state.absActive = false;
+    state.tractionActive = false;
+    const speedRatio = clamp(Math.abs(state.speed) / Math.max(car.maxSpeed, 1), 0, 1);
+    const drivetrain = car.drivetrain || 'awd';
+    const rainAmount = Number.isFinite(state.rainIntensity) ? state.rainIntensity : state.weather === 'rain' ? 1 : 0;
+    const fogAmount = Number.isFinite(state.fogIntensity) ? state.fogIntensity : state.weather === 'fog' ? 1 : 0;
+    const surfaceTarget = state.offRoad ? 0.55 : clamp(1 - rainAmount * 0.22 - fogAmount * 0.1, 0.55, 1);
+    state.gripLevel += (surfaceTarget - state.gripLevel) * Math.min(1, step * 3);
+    const drivetrainTraction = drivetrain === 'fwd' ? 0.92 : drivetrain === 'rwd' ? 1 : 1.06;
     let acceleration = -0.25 - state.speed * 0.015;
-    if (throttle) acceleration += car.acceleration * (1 - state.speed / car.maxSpeed);
-    if (brake) acceleration -= state.speed > 0.2 ? car.brake : 3;
+    if (throttle) {
+      let drive = car.acceleration * (1 - state.speed / car.maxSpeed) * drivetrainTraction;
+      if (state.tractionControl && Math.abs(state.lateralVelocity) > 2.5 && speedRatio < 0.8) {
+        drive *= 0.72;
+        state.tractionActive = true;
+      }
+      acceleration += drive;
+    }
+    if (brake) {
+      let brakeForce = state.speed > 0.2 ? car.brake : 3;
+      if (state.abs && state.speed > 0.2 && state.gripLevel < 0.95) {
+        brakeForce *= 0.9;
+        state.absActive = true;
+      }
+      acceleration -= brakeForce;
+    }
     if (handbrake) acceleration -= state.speed * 0.35;
     state.speed = clamp(state.speed + acceleration * step, -car.maxSpeed * 0.25, car.maxSpeed);
     updateFlight(state, input, step, car);
     const airborne = car.type === 'jet' && state.altitude > 2;
     state.progress += state.speed * step;
     const curveForce = !airborne && state.mode !== 'free-roam' ? (curveAt(state.progress + 4) - curveAt(state.progress)) * state.speed * step * 0.1 : 0;
-    const grip = car.grip * (handbrake ? 0.25 : 1) * (state.offRoad ? 0.6 : 1) * (state.weather === 'rain' ? 0.8 : 1);
+    const targetTransfer = (brake ? 1 : throttle ? -0.6 : 0) * speedRatio;
+    state.weightTransfer += (targetTransfer - state.weightTransfer) * Math.min(1, step * 4);
+    const drivetrainGrip = drivetrain === 'fwd' ? 0.96 : drivetrain === 'rwd' ? 1 : 1.04;
+    const grip = car.grip * state.gripLevel * drivetrainGrip * (handbrake ? 0.25 : 1) * (1 - Math.abs(state.weightTransfer) * 0.05);
     const steeringDirection = state.speed < -0.2 ? -1 : 1;
-    if (!airborne) state.lateralVelocity += steer * steeringDirection * (3 + Math.abs(state.speed) * 0.07) * car.handling * grip * step / (1 + Math.abs(state.speed) * 0.01);
+    let steeringGrip = grip;
+    if (drivetrain === 'fwd') steeringGrip *= 1 - throttle * speedRatio * 0.18;
+    if (drivetrain === 'rwd') steeringGrip *= 1 + throttle * speedRatio * 0.1;
+    if (drivetrain === 'awd') steeringGrip *= 1.03;
+    if (!airborne) state.lateralVelocity += steer * steeringDirection * (3 + Math.abs(state.speed) * 0.07) * car.handling * steeringGrip * step / (1 + Math.abs(state.speed) * 0.01);
+    if (!airborne && drivetrain === 'rwd' && throttle && steer) state.lateralVelocity += steer * speedRatio * car.drift * 0.8 * step;
     state.lateralVelocity -= curveForce;
-    state.lateralVelocity *= Math.pow(handbrake ? 0.35 : 0.12, step);
+    state.lateralVelocity *= Math.pow(handbrake ? 0.35 : drivetrain === 'awd' ? 0.1 : 0.12, step);
     state.lateral += (state.lateralVelocity + (airborne ? state.flightStrafe : 0)) * step;
+    state.slip = clamp(Math.abs(state.lateralVelocity) / (2 + Math.abs(state.speed) * 0.15), 0, 1);
     state.drifting = Boolean(!airborne && handbrake && Math.abs(steer) > 0 && Math.abs(state.speed) > 10);
     if (state.drifting) {
       state.driftScore += Math.abs(state.lateralVelocity) * Math.abs(state.speed) * step * 0.15;
@@ -305,9 +386,12 @@
     if (!airborne && Math.abs(state.lateral) > ROAD_HALF_WIDTH + 4) {
       state.speed *= 0.85;
       state.lateralVelocity *= -0.3;
-      state.damage = clamp(state.damage + 5, 0, 100);
-      state.message = 'Collision!';
-      state.messageTime = 1.5;
+      if (state.collisionCooldown <= 0) {
+        state.damage = clamp(state.damage + 5, 0, 100);
+        state.message = 'Collision!';
+        state.messageTime = 1.5;
+        state.collisionCooldown = 0.5;
+      }
     }
     if (state.mode !== 'free-roam') state.timeLeft -= step;
     while (state.progress >= state.nextCheckpoint) {
@@ -322,6 +406,7 @@
       state.gear = state.speed < -0.2 ? -1 : state.speed < 0.2 && !throttle ? 0 : automaticGear(state.speed, car.maxSpeed);
     }
     state.rpm = rpmFor(state.speed, state.gear, car.maxSpeed);
+    updatePresentation(state, input, step, car, previousGear);
     state.messageTime = Math.max(0, state.messageTime - step);
     if (state.mode === 'time-trial' && state.progress >= 2000) {
       finishState(state, 'Time trial complete!', 300 + state.timeLeft * 10);
@@ -335,6 +420,18 @@
       finishState(state, 'Drift challenge complete!', state.driftScore / 50);
     } else if (state.mode !== 'free-roam' && state.mode !== 'drift-challenge' && state.timeLeft <= 0) {
       finishState(state, 'Time up!', state.checkpoints * 50);
+    }
+    return state;
+  }
+
+  function updateState(state, input, dt) {
+    const maxDelta = Number.isFinite(state.physicsMaxDelta) ? state.physicsMaxDelta : 0.05;
+    let remaining = clamp(dt, 0, maxDelta);
+    const fixedStep = 1 / 60;
+    while (remaining > 0 && !state.gameOver) {
+      const step = Math.min(fixedStep, remaining);
+      updateStateStep(state, input, step);
+      remaining -= step;
     }
     return state;
   }
@@ -367,6 +464,7 @@
     toggleTransmission,
     toggleFlight,
     updateFlight,
+    updatePresentation,
     updateState,
     ...CareerData
   };

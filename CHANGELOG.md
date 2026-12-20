@@ -1,0 +1,35 @@
+# Changelog
+
+## Unreleased — vehicle and city expansion
+
+- Expanded the catalogue to 154 vehicles with varied body and lighting/grille designs, drivetrains, and handling trims.
+- Added animated wheels, steering, body movement, lights, exhaust, damage, interiors, cockpit camera, and expanded customization.
+- Added fixed-step drivetrain/grip/ABS/traction physics and collision cooldowns.
+- Added eight city activities, police/incidents/parked traffic, fuel, dealership discounts, parking, enterable buildings, tunnels, bridge, roundabout, and highway landmarks.
+
+## Unreleased — atmosphere and shadow milestone
+
+- Added continuous solar palettes, persisted time-of-day controls, and an optional day/night cycle.
+- Added gradual rain/fog intensity transitions that affect lighting, visibility, surface grip, puddles, and 3D rain density.
+- Added cached procedural six-face environment reflections with safe unsupported-WebGL fallback.
+- Added an optional high-quality single-sun depth shadow pass with capability detection, rain/shadow filtering, cleanup, and contact-shadow fallback.
+- Added atmosphere, environment, shadow lifecycle, matrix, and renderer integration tests.
+
+## Unreleased — blueprint Phase 1
+
+- Added validated graphics/physics configuration with persisted Low, Medium, and High presets and an optional live debug overlay.
+- Added WebGL capability detection and a bounded procedural texture cache with mipmaps, filtering metadata, eviction, and graceful fallback.
+- Connected quality presets to real contact-shadow, reflection, rain-density, and texture-budget behavior in both renderers.
+- Unified exposure/tone-mapping inputs and made the physics delta limit configurable without changing the default.
+
+## Unreleased — blueprint baseline
+
+- Recorded the known-good `main` revision, architecture map, renderer contract, save schema, input paths, game modes, known issues, and sandbox measurements in `BASELINE.md`.
+- Added local rollback tag `blueprint-baseline-df9b64` for `e05f2fe5aa5bbbfa061bc179fa36c504a0ce5f63`.
+- Added architecture contract tests and established the sequential blueprint milestones. No gameplay or rendering behavior was changed in this checkpoint.
+
+## Build 20 — graphics overhaul
+
+- Added shared material, geometry, lighting, vehicle-mesh, and road-mesh modules.
+- Upgraded WebGL and Canvas fallback shading, procedural details, contact shadows, wet surfaces, and 3D rain.
+- Merged through PR #18; baseline revision is `e05f2fe5aa5bbbfa061bc179fa36c504a0ce5f63`.

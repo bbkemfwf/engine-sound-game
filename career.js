@@ -252,6 +252,7 @@
     DAILY_CHALLENGES,
     WEEKLY_CHALLENGES,
     createCareerProfile,
+    updateLevel,
     recordDrive,
     recordRaceResult,
     discoverLocation,

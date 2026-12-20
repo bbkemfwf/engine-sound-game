@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const logic = require('../logic.js');
 const { MATERIALS } = require('../materials.js');
 
-function createWebGLMock() {
+function createWebGLMock(options = {}) {
   const draws = [];
   const buffers = new Map();
   const attributes = new Map();
@@ -55,10 +55,46 @@ function createWebGLMock() {
     uniformMatrix4fv: (location, transpose, value) => { uniforms.set(location.name, Array.from(value)); },
     uniform3fv: (location, value) => { uniforms.set(location.name, Array.from(value)); },
     uniform2fv: (location, value) => { uniforms.set(location.name, Array.from(value)); },
-    uniform1f() {},
+    uniform1f: (location, value) => { uniforms.set(location.name, value); },
+    uniform1i() {},
     blendFunc() {},
     depthMask() {}
   };
+  if (options.depthTexture) {
+    Object.assign(gl, {
+      TEXTURE0: 30,
+      TEXTURE1: 31,
+      TEXTURE2: 32,
+      TEXTURE_2D: 33,
+      RGBA: 34,
+      UNSIGNED_BYTE: 35,
+      DEPTH_COMPONENT: 36,
+      UNSIGNED_INT: 37,
+      TEXTURE_MIN_FILTER: 38,
+      NEAREST: 39,
+      TEXTURE_MAG_FILTER: 40,
+      LINEAR: 41,
+      TEXTURE_WRAP_S: 42,
+      TEXTURE_WRAP_T: 43,
+      CLAMP_TO_EDGE: 44,
+      LINEAR_MIPMAP_LINEAR: 45,
+      FRAMEBUFFER: 46,
+      COLOR_ATTACHMENT0: 47,
+      DEPTH_ATTACHMENT: 48,
+      FRAMEBUFFER_COMPLETE: 1,
+      getExtension: (name) => name === 'WEBGL_depth_texture' ? {} : null,
+      createTexture: () => ({}),
+      bindTexture() {},
+      texImage2D() {},
+      texParameteri() {},
+      activeTexture() {},
+      generateMipmap() {},
+      createFramebuffer: () => ({}),
+      bindFramebuffer() {},
+      framebufferTexture2D() {},
+      checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE
+    });
+  }
   return { gl, draws, uniforms };
 }
 
@@ -83,6 +119,46 @@ test('WebGL road rain adds animated 3D geometry', () => {
   state.weather = 'clear';
   renderer.render(state, {}, 0, 0);
   assert.ok(rainVertexCount > draws[0].count);
+});
+
+test('low graphics quality disables contact shadows and reduces rain geometry', () => {
+  global.window = globalThis;
+  require('../renderer.js');
+  const { gl, draws, uniforms } = createWebGLMock();
+  const canvas = { width: 960, height: 600, getContext: (type) => type === 'webgl' ? gl : null };
+  const renderer = window.EngineRenderer.create(canvas, logic);
+  const state = logic.createState('comet', 'time-trial');
+  state.weather = 'rain';
+  state.quality = 'low';
+  renderer.render(state, {}, 0, 0);
+  const lowWorldCount = draws[0].count;
+  assert.ok(!draws.some((draw) => draw.count === 60));
+  assert.equal(uniforms.get('uReflections'), 0);
+  draws.length = 0;
+  state.quality = 'high';
+  renderer.render(state, {}, 0, 0);
+  assert.ok(draws.some((draw) => draw.count === 60));
+  assert.ok(draws[0].count > lowWorldCount);
+  assert.equal(uniforms.get('uReflections'), 1);
+});
+
+test('high quality enables the depth shadow pass only when supported', () => {
+  global.window = globalThis;
+  require('../renderer.js');
+  const { gl, draws, uniforms } = createWebGLMock({ depthTexture: true });
+  const canvas = { width: 960, height: 600, getContext: (type) => type === 'webgl' ? gl : null };
+  const renderer = window.EngineRenderer.create(canvas, logic);
+  const state = logic.createState('comet', 'time-trial');
+  state.quality = 'high';
+  state.timeMinutes = 720;
+  state.weather = 'clear';
+  renderer.render(state, {}, 0, 0);
+  assert.equal(uniforms.get('uShadowEnabled'), 1);
+  assert.ok(draws.length >= 5);
+  draws.length = 0;
+  state.quality = 'low';
+  renderer.render(state, {}, 0, 0);
+  assert.equal(uniforms.get('uShadowEnabled'), 0);
 });
 
 test('jet landing gear stays in the mesh and its shadow stays on the ground', () => {

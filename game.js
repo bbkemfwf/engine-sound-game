@@ -1,5 +1,24 @@
 (() => {
   const logic = window.EngineLogic;
+  const lighting = window.GameLighting;
+  const config = window.GameConfig;
+  const activities = window.Activities;
+  let graphicsSettings;
+  try {
+    graphicsSettings = config ? config.load(window.localStorage) : null;
+  } catch (error) {
+    graphicsSettings = null;
+  }
+  if (!graphicsSettings) {
+    graphicsSettings = {
+      quality: 'high',
+      debugOverlays: false,
+      timeCycle: false,
+      timeMinutes: 480,
+      physics: { maxDelta: 0.05 },
+      experimental: { shadowMaps: false, reflectionProbes: false, ambientOcclusion: false }
+    };
+  }
   const canvas = document.getElementById('game');
   const ui = {
     gameShell: document.getElementById('game-shell'),
@@ -27,6 +46,10 @@
     menuSettings: document.getElementById('menu-settings'),
     menuHome: document.getElementById('menu-home'),
     modeSelect: document.getElementById('mode-select'),
+    activitySelect: document.getElementById('activity-select'),
+    startActivity: document.getElementById('start-activity'),
+    interact: document.getElementById('interact'),
+    activityStatus: document.getElementById('activity-status'),
     transmission: document.getElementById('transmission'),
     flight: document.getElementById('flight'),
     camera: document.getElementById('camera'),
@@ -53,9 +76,17 @@
     jet: document.getElementById('jet'),
     weatherSelect: document.getElementById('weather-select'),
     timeSelect: document.getElementById('time-select'),
+    timeCycle: document.getElementById('time-cycle'),
+    timeSlider: document.getElementById('time-slider'),
+    qualitySelect: document.getElementById('quality-select'),
+    debugOverlays: document.getElementById('debug-overlays'),
+    debugOverlay: document.getElementById('debug-overlay'),
     resetGame: document.getElementById('reset-game'),
     paint: document.getElementById('paint'),
     finish: document.getElementById('finish'),
+    tint: document.getElementById('tint'),
+    livery: document.getElementById('livery'),
+    interior: document.getElementById('interior'),
     rims: document.getElementById('rims'),
     bodyKit: document.getElementById('body-kit'),
     spoiler: document.getElementById('spoiler'),
@@ -63,7 +94,8 @@
     upgradeEngine: document.getElementById('upgrade-engine'),
     upgradeBrakes: document.getElementById('upgrade-brakes'),
     upgradeSuspension: document.getElementById('upgrade-suspension'),
-    upgradeTyres: document.getElementById('upgrade-tyres')
+    upgradeTyres: document.getElementById('upgrade-tyres'),
+    upgradeExhaust: document.getElementById('upgrade-exhaust')
   };
   const minimapContext = ui.minimap ? ui.minimap.getContext('2d') : null;
   const input = {
@@ -73,7 +105,8 @@
     right: false,
     handbrake: false
   };
-  const CAMERA_MODES = ['Chase', 'Hood', 'Cinematic'];
+  const CAMERA_MODES = ['Chase', 'Hood', 'Cinematic', 'Cockpit'];
+  const CAMERA_MODE_VALUES = [0, 1, 2, 4];
   let ownerMode = false;
   try {
     ownerMode = window.localStorage.getItem('engine-owner-mode') === 'true';
@@ -95,6 +128,8 @@
   let lastCareerRender = 0;
   let weather = 'clear';
   let timeOfDay = 'day';
+  let rainIntensity = 0;
+  let fogIntensity = 0;
   let lastCheckpoints = 0;
   let customizationMessage = 'Cosmetic changes are free. Upgrades cost money.';
   let renderer = null;
@@ -182,6 +217,25 @@
     }
   }
 
+  function saveGraphicsSettings() {
+    try {
+      return config ? config.save(window.localStorage, graphicsSettings) : false;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function populateActivityOptions() {
+    if (!ui.activitySelect || !activities) return;
+    ui.activitySelect.innerHTML = '';
+    activities.ACTIVITIES.forEach((activity) => {
+      const option = document.createElement('option');
+      option.value = activity.id;
+      option.textContent = activity.name;
+      ui.activitySelect.appendChild(option);
+    });
+  }
+
   function populateCarOptions() {
     const preferred = logic.isCarUnlocked(state.carId, ownerMode, profile) ? state.carId : logic.CARS[0].id;
     ui.carSelect.innerHTML = '';
@@ -199,6 +253,9 @@
   function syncCustomizationUI() {
     ui.paint.value = getCarPaint(logic.getCar(state.carId));
     ui.finish.value = profile.customization.finish;
+    ui.tint.value = profile.customization.tint || 'stock';
+    ui.livery.value = profile.customization.livery || 'stock';
+    ui.interior.value = profile.customization.interior || 'stock';
     ui.rims.value = profile.customization.rims;
     ui.bodyKit.value = profile.customization.bodyKit;
     ui.spoiler.checked = Boolean(profile.customization.spoiler);
@@ -320,14 +377,15 @@
     const now = audio.context.currentTime;
     const car = logic.getCar(state.carId);
     const sound = logic.SOUND_PROFILES[car.sound] || { frequency: 1, filter: 1 };
-    const firingFrequency = Math.max(20, (state.rpm / 30) * sound.frequency);
+    const exhaustBoost = 1 + (profile.customization.exhaust || 0) * 0.08;
+    const firingFrequency = Math.max(20, (state.rpm / 30) * sound.frequency * exhaustBoost);
     const rpmRatio = logic.clamp(state.rpm / 7500, 0, 1);
     const audible = started && !state.gameOver;
     const volume = audible ? 0.035 + (input.throttle ? 0.06 : 0.025) + rpmRatio * 0.05 : 0;
     audio.saw.frequency.setTargetAtTime(firingFrequency, now, 0.03);
     audio.square.frequency.setTargetAtTime(firingFrequency * 0.5, now, 0.03);
     audio.sub.frequency.setTargetAtTime(firingFrequency * 0.25, now, 0.03);
-    audio.filter.frequency.setTargetAtTime((500 + state.rpm * 0.35 + (input.throttle ? 800 : 0)) * sound.filter, now, 0.05);
+    audio.filter.frequency.setTargetAtTime((500 + state.rpm * 0.35 + (input.throttle ? 800 : 0)) * sound.filter * (1 + (profile.customization.exhaust || 0) * 0.05) * (state.city && state.city.inTunnel ? 0.35 : 1), now, 0.05);
     audio.engineGain.gain.setTargetAtTime(volume, now, 0.05);
     audio.master.gain.setTargetAtTime(muted ? 0 : 0.7, now, 0.05);
     audio.tyre.frequency.setTargetAtTime(900 + state.speed * 25, now, 0.05);
@@ -392,6 +450,22 @@
     renderCareerPanels();
   }
 
+  function startSelectedActivity() {
+    if (!activities || !ui.activitySelect) return;
+    if (!state.city) state = createGameState(state.carId, 'free-roam');
+    const activity = activities.startActivity(state, ui.activitySelect.value);
+    if (!activity) return;
+    ensureAudio();
+    started = true;
+    menuOpen = false;
+    state.gameOver = false;
+    state.finished = false;
+    state.rewardClaimed = false;
+    document.body.classList.remove('menu-open');
+    saveProfile();
+    updateUI();
+  }
+
   function startGame() {
     ensureAudio();
     menuOpen = false;
@@ -420,7 +494,15 @@
   }
 
   function cycleCamera() {
-    cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
+    const currentIndex = CAMERA_MODE_VALUES.indexOf(cameraMode);
+    cameraMode = CAMERA_MODE_VALUES[(currentIndex + 1) % CAMERA_MODE_VALUES.length];
+    updateUI();
+  }
+
+  function interactWithLandmark() {
+    if (!window.CityEngine || !state.city) return;
+    window.CityEngine.interactWithLandmark(state);
+    saveProfile();
     updateUI();
   }
 
@@ -460,7 +542,8 @@
       updateUI();
       return;
     }
-    if (logic.purchaseVehicle(profile, car.id)) {
+    const discount = state.city && state.city.nearbyLandmark && state.city.nearbyLandmark.type === 'dealership' ? state.city.nearbyLandmark.discount || 0.1 : 0;
+    if (logic.purchaseVehicle(profile, car.id, discount)) {
       saveProfile();
       populateCarOptions();
       customizationMessage = `${car.name} purchased`;
@@ -477,7 +560,8 @@
       { key: 'engine', label: 'Engine', cost: 300, button: ui.upgradeEngine },
       { key: 'brakes', label: 'Brakes', cost: 200, button: ui.upgradeBrakes },
       { key: 'suspension', label: 'Suspension', cost: 200, button: ui.upgradeSuspension },
-      { key: 'tyres', label: 'Tyres', cost: 200, button: ui.upgradeTyres }
+      { key: 'tyres', label: 'Tyres', cost: 200, button: ui.upgradeTyres },
+      { key: 'exhaust', label: 'Exhaust', cost: 250, button: ui.upgradeExhaust }
     ];
     upgrades.forEach((upgrade) => {
       const level = profile.customization[upgrade.key] || 0;
@@ -559,6 +643,14 @@
       context.arc((location.x / citySize) * size, (location.z / citySize) * size, 2.5, 0, Math.PI * 2);
       context.fill();
     });
+    if (window.Activities) {
+      window.Activities.ACTIVITIES.forEach((activity) => {
+        context.fillStyle = state.activity && state.activity.id === activity.id ? '#f97316' : '#38bdf8';
+        context.beginPath();
+        context.arc((activity.x / citySize) * size, (activity.z / citySize) * size, 3, 0, Math.PI * 2);
+        context.fill();
+      });
+    }
     const playerX = (state.city.x / citySize) * size;
     const playerY = (state.city.z / citySize) * size;
     context.strokeStyle = '#f97316';
@@ -571,7 +663,7 @@
     context.beginPath();
     context.arc(playerX, playerY, 4, 0, Math.PI * 2);
     context.fill();
-    ui.districtLabel.textContent = state.city.district;
+    ui.districtLabel.textContent = `${state.city.district} · Fuel ${Math.round(state.city.fuel)}%${state.city.inTunnel ? ' · Tunnel' : ''}`;
   }
 
   function updateUI() {
@@ -596,7 +688,7 @@
     const jetSelected = logic.getCar(state.carId).type === 'jet';
     ui.flight.textContent = jetSelected ? `Flight: ${state.flightMode ? 'On' : 'Off'}` : 'Jet Flight';
     ui.flight.disabled = !jetSelected;
-    ui.camera.textContent = `Camera: ${CAMERA_MODES[cameraMode]}`;
+    ui.camera.textContent = `Camera: ${CAMERA_MODES[CAMERA_MODE_VALUES.indexOf(cameraMode)]}`;
     ui.photoMode.textContent = photoMode ? 'Exit Photo' : 'Photo Mode';
     ui.gameShell.classList.toggle('photo-mode', photoMode);
     [ui.photoZoom, ui.photoFov, ui.photoLeft, ui.photoRight].forEach((control) => {
@@ -608,13 +700,32 @@
     ui.owner.setAttribute('aria-pressed', String(ownerMode));
     ui.weatherSelect.value = weather;
     ui.timeSelect.value = timeOfDay;
+    if (ui.timeCycle) ui.timeCycle.checked = graphicsSettings.timeCycle;
+    if (ui.timeSlider) ui.timeSlider.value = graphicsSettings.timeMinutes;
+    if (ui.qualitySelect) ui.qualitySelect.value = graphicsSettings.quality;
+    if (ui.debugOverlays) ui.debugOverlays.checked = graphicsSettings.debugOverlays;
+    if (ui.debugOverlay) {
+      ui.debugOverlay.hidden = !graphicsSettings.debugOverlays;
+      ui.debugOverlay.textContent = `Quality: ${graphicsSettings.quality} | Mode: ${state.mode} | Speed: ${Math.round(Math.abs(state.speed) * 3.6)} km/h | District: ${state.city ? state.city.district : 'Road'}`;
+    }
+    if (ui.activityStatus) {
+      if (state.activity && activities) {
+        const definition = activities.getActivity(state.activity.id);
+        const timer = definition && definition.time > 0 ? ` · ${state.activity.timeLeft.toFixed(1)}s` : '';
+        ui.activityStatus.textContent = `${definition ? definition.name : state.activity.id}: ${state.activity.message}${timer}`;
+      } else {
+        ui.activityStatus.textContent = 'Choose an activity and press Start Activity, or explore freely.';
+      }
+    }
     const jet = logic.getCar('fighter-jet');
     const jetUnlocked = ownerMode || profile.jetUnlocked;
     ui.jet.textContent = jetUnlocked ? 'Fighter Jet: Unlocked' : `Unlock Jet: ${profile.points}/${jet.cost} pts`;
     ui.jet.disabled = jetUnlocked || profile.points < jet.cost;
     const selectedCar = logic.getCar(state.carId);
     const selectedLocked = !ownerMode && !logic.isCarUnlocked(selectedCar.id, false, profile);
-    ui.buyCar.textContent = selectedLocked ? `Buy ${selectedCar.name}: ${selectedCar.type === 'jet' ? `${selectedCar.cost} pts` : `$${selectedCar.price}`}` : 'Owned';
+    const dealershipDiscount = state.city && state.city.nearbyLandmark && state.city.nearbyLandmark.type === 'dealership' ? state.city.nearbyLandmark.discount || 0.1 : 0;
+    const selectedPrice = selectedCar.type === 'jet' ? `${selectedCar.cost} pts` : `$${Math.round(selectedCar.price * (1 - dealershipDiscount))}${dealershipDiscount ? ' dealership' : ''}`;
+    ui.buyCar.textContent = selectedLocked ? `Buy ${selectedCar.name}: ${selectedPrice}` : 'Owned';
     ui.buyCar.disabled = !selectedLocked;
     ui.carSelect.value = state.carId;
     ui.customizationStatus.textContent = customizationMessage;
@@ -651,10 +762,23 @@
   }
 
   function frame(now) {
-    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0;
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, graphicsSettings.physics.maxDelta) : 0;
     lastTime = now;
+    const previousMinutes = graphicsSettings.timeMinutes;
+    if (graphicsSettings.timeCycle) {
+      graphicsSettings.timeMinutes = (graphicsSettings.timeMinutes + dt * 2) % 1440;
+      if (Math.floor(previousMinutes / 30) !== Math.floor(graphicsSettings.timeMinutes / 30)) saveGraphicsSettings();
+    }
+    timeOfDay = lighting ? lighting.getPeriod(graphicsSettings.timeMinutes) : timeOfDay;
+    rainIntensity += ((weather === 'rain' ? 1 : 0) - rainIntensity) * Math.min(1, dt * 0.7);
+    fogIntensity += ((weather === 'fog' ? 1 : 0) - fogIntensity) * Math.min(1, dt * 0.7);
     state.weather = weather;
     state.timeOfDay = timeOfDay;
+    state.timeMinutes = graphicsSettings.timeMinutes;
+    state.rainIntensity = rainIntensity;
+    state.fogIntensity = fogIntensity;
+    state.quality = graphicsSettings.quality;
+    state.physicsMaxDelta = graphicsSettings.physics.maxDelta;
     state.photo = { zoom: photoZoom, fov: photoFov, orbit: photoOrbit };
     if (started && !state.gameOver && !photoMode && !menuOpen) {
       const previousGear = state.gear;
@@ -670,6 +794,14 @@
       } else {
         logic.updateState(state, input, dt);
         discovered = logic.discoverLocations(profile, state.progress);
+      }
+      if (activities && state.activity) {
+        const previousStatus = state.activity.status;
+        activities.updateActivity(state, dt, logic, profile);
+        if (previousStatus !== state.activity.status) {
+          saveProfile();
+          renderCareerPanels();
+        }
       }
       logic.recordDrive(profile, state, dt);
       if (discovered.length) {
@@ -746,6 +878,10 @@
       toggleFlight();
       event.preventDefault();
     }
+    if (event.code === 'KeyE' && !event.repeat) {
+      interactWithLandmark();
+      event.preventDefault();
+    }
     if (event.code === 'KeyX' && !event.repeat) {
       logic.toggleTransmission(state);
       ensureAudio();
@@ -801,6 +937,8 @@
   ui.menuSettings.addEventListener('click', () => closeMainMenu('settings'));
   ui.menuHome.addEventListener('click', showMainMenu);
   ui.start.addEventListener('click', startGame);
+  if (ui.startActivity) ui.startActivity.addEventListener('click', startSelectedActivity);
+  if (ui.interact) ui.interact.addEventListener('click', interactWithLandmark);
   ui.modeSelect.addEventListener('change', () => {
     if (started) startGame();
     else {
@@ -857,11 +995,53 @@
   });
   ui.timeSelect.addEventListener('change', () => {
     timeOfDay = ui.timeSelect.value;
+    if (config) {
+      const minutes = timeOfDay === 'night' ? 0 : timeOfDay === 'sunset' ? 1080 : 720;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, timeCycle: false, timeMinutes: minutes });
+      saveGraphicsSettings();
+    }
     updateUI();
   });
+  if (ui.timeCycle) {
+    ui.timeCycle.addEventListener('change', () => {
+      if (!config) return;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, timeCycle: ui.timeCycle.checked });
+      saveGraphicsSettings();
+      updateUI();
+    });
+  }
+  if (ui.timeSlider) {
+    ui.timeSlider.addEventListener('input', () => {
+      if (!config) return;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, timeCycle: false, timeMinutes: Number(ui.timeSlider.value) });
+      timeOfDay = lighting ? lighting.getPeriod(graphicsSettings.timeMinutes) : timeOfDay;
+      saveGraphicsSettings();
+      updateUI();
+    });
+  }
+  if (ui.qualitySelect) {
+    ui.qualitySelect.addEventListener('change', () => {
+      if (!config) return;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, quality: ui.qualitySelect.value });
+      if (!saveGraphicsSettings()) customizationMessage = 'Graphics preference could not be saved';
+      state.quality = graphicsSettings.quality;
+      updateUI();
+    });
+  }
+  if (ui.debugOverlays) {
+    ui.debugOverlays.addEventListener('change', () => {
+      if (!config) return;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, debugOverlays: ui.debugOverlays.checked });
+      if (!saveGraphicsSettings()) customizationMessage = 'Graphics preference could not be saved';
+      updateUI();
+    });
+  }
   ui.resetGame.addEventListener('click', resetGame);
   ui.paint.addEventListener('input', (event) => updateCustomization('paint', event.target.value));
   ui.finish.addEventListener('change', (event) => updateCustomization('finish', event.target.value));
+  ui.tint.addEventListener('change', (event) => updateCustomization('tint', event.target.value));
+  ui.livery.addEventListener('change', (event) => updateCustomization('livery', event.target.value));
+  ui.interior.addEventListener('change', (event) => updateCustomization('interior', event.target.value));
   ui.rims.addEventListener('change', (event) => updateCustomization('rims', event.target.value));
   ui.bodyKit.addEventListener('change', (event) => updateCustomization('bodyKit', event.target.value));
   ui.spoiler.addEventListener('change', (event) => updateCustomization('spoiler', event.target.checked));
@@ -869,11 +1049,14 @@
   ui.upgradeBrakes.addEventListener('click', () => buyUpgrade('brakes'));
   ui.upgradeSuspension.addEventListener('click', () => buyUpgrade('suspension'));
   ui.upgradeTyres.addEventListener('click', () => buyUpgrade('tyres'));
+  ui.upgradeExhaust.addEventListener('click', () => buyUpgrade('exhaust'));
   ui.carSelect.addEventListener('change', () => {
     if (started) startGame();
     else selectCar(ui.carSelect.value);
   });
 
+  timeOfDay = lighting ? lighting.getPeriod(graphicsSettings.timeMinutes) : timeOfDay;
+  populateActivityOptions();
   populateCarOptions();
   const initialId = prepareCarSelection(ui.carSelect.value || logic.CARS[0].id);
   state = createGameState(initialId, ui.modeSelect.value);
