@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Build 29 stores, inventory, and persistent navigation
+
+- Added real catalogs for 35 additional store formats, with unique sidewalk locations and working purchases.
+- Added usable food/drink consumables, permanent stat and progression upgrades, collectible reputation rewards, and inventory use controls.
+- Added a saved destination with a dashed 3D guidance line, destination beacon, distance, and cardinal direction that continues while driving.
+- Kept the driving HUD limited to speed, money, RPM, and vehicle health; restored clear WASD walking controls and reliable E-key interaction.
+- Added store-layout, inventory, upgrade, collectible, and navigation regression coverage; all 114 tests pass.
+
 ## Unreleased — Build 28 mouse on-foot controls and streamlined HUD
 
 - Added mouse-look walking with WASD strafing, gravity-based jumping, and **1/2/3** weapon equip hotkeys.

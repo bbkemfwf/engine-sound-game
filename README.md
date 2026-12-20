@@ -46,19 +46,19 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 
 ## On foot, stores, and navigation
 
-Press **F** to exit a regular car and walk with **WASD**; move the mouse to look around, and press **F** near the parked car to enter it again. **Shift** sprints and consumes stamina, which regenerates while walking. **Space** jumps, **E** talks to nearby pedestrians or opens a nearby store, **G** or left-click fires the equipped weapon, **R** reloads, **1/2/3** equips owned pistols/SMGs/rifles, and **I** opens the inventory. Gun stores sell weapons and ammunition; supermarkets sell ammunition and energy packs that restore stamina and health. The minimap shows stores and lets you click a store or map point to receive distance and cardinal-direction guidance; **Tab** or the **Map** button expands it. A **Full screen** button uses the browser fullscreen API. Pedestrians patrol sidewalks rather than road lanes and can be talked to; combat is arcade hit detection without gore. The driving HUD is limited to speed, money, RPM, and vehicle health, and is hidden while on foot.
+Press **F** to exit a regular car and walk with **WASD**: **W/S** walk forward/backward, **A/D** turn, **Q/E** strafe, and the mouse looks around. Press **F** near the parked car to enter it again. **Shift** sprints and consumes stamina, which regenerates while walking. **Space** jumps, **E** talks to nearby pedestrians or opens a nearby store, **G** or left-click fires the equipped weapon, **R** reloads, **1/2/3** equips owned pistols/SMGs/rifles, and **I** opens the inventory. Gun stores sell weapons and ammunition; supermarkets sell ammunition and energy packs that restore stamina and health. The city also has groceries, supermarkets, hypermarkets, convenience stores, bakeries, butchers, fishmongers, delis, liquor and health-food shops, farmers markets, department stores, home-improvement/electronics/office-supply big-box shops, warehouse clubs, discount and outlet stores, bookshops, pharmacies, toy, pet, jewelry, and sporting-goods shops, boutiques, concept and flagship stores, furniture and appliance showrooms, thrift/consignment/pawn shops, pop-ups, mall kiosks, and duty-free shops. Food and drinks go into the inventory and can be used to restore stamina or health; equipment upgrades permanently improve maximum stats or progression, and collectibles award reputation. The minimap shows stores and lets you click a store or map point to set a destination. A dashed 3D guidance line, destination beacon, distance, and cardinal direction remain active after entering a car and are saved with the profile; **Tab** or the **Map** button expands the map. A **Full screen** button uses the browser fullscreen API. Pedestrians patrol sidewalks rather than road lanes and can be talked to; combat is arcade hit detection without gore. The driving HUD is limited to speed, money, RPM, and vehicle health, and is hidden while on foot.
 
 ## Controls
 
 - **W / Up arrow:** throttle; pitch down/descend while flying the jet
 - **S / Down arrow:** brake; hold at a stop to reverse, release to stop; pitch up while flying the jet
 - **A / D or Left / Right arrows:** steer; bank and turn the jet while flying
-- **Q / E:** strafe left/right in flight; **E** still interacts with landmarks on the ground
+- **Q / E:** strafe left/right in flight and on foot; when a store or pedestrian is nearby, **E** talks/opens it instead
 - **Space:** handbrake and drift; alternate jet climb
 - **Shift / Ctrl:** afterburner / air-brake in flight; upshift / downshift in manual car mode
 - **F:** enter/exit a regular car; toggle jet flight and landing gear while driving the jet
-- **On foot:** mouse look + **WASD**, **Shift** sprint, **Space** jump, **E** talk/store, **G**/left-click fire, **R** reload, **1/2/3** equip, **I** inventory
-- **Minimap:** **Tab** or **Map** expands it; click a store icon or map point to set directions
+- **On foot:** **W/S** forward/back, **A/D** turn, **Q/E** strafe, mouse look, **Shift** sprint, **Space** jump, **E** talk/store when nearby, **G**/left-click fire, **R** reload, **1/2/3** equip, **I** inventory/use items
+- **Minimap:** **Tab** or **Map** expands it; click a store icon or map point to set persistent directions and a 3D guidance line
 - **Full screen:** use the **Full screen** button
 - **G / R in the jet:** fire the 250-round cannon or launch a missile; empty weapons reload automatically
 - **C:** switch chase, hood, cinematic, and cockpit cameras
