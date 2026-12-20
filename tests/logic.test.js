@@ -170,14 +170,14 @@ test('jet takes off, climbs, and lands with landing gear', () => {
   state.speed = 100;
   assert.equal(logic.toggleFlight(state), true);
   for (let frame = 0; frame < 120; frame += 1) {
-    logic.updateState(state, { throttle: true, handbrake: true }, 1 / 60);
+    logic.updateState(state, { brake: true }, 1 / 60);
   }
   assert.equal(state.flying, true);
   assert.ok(state.altitude > 0);
   assert.equal(state.landingGear, false);
   logic.toggleFlight(state);
   for (let frame = 0; frame < 600; frame += 1) {
-    logic.updateState(state, { throttle: true, brake: true }, 1 / 60);
+    logic.updateState(state, { throttle: true }, 1 / 60);
   }
   assert.equal(state.flying, false);
   assert.equal(state.altitude, 0);

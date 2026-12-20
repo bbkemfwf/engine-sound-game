@@ -271,7 +271,6 @@
       const rimColor = settings.rims === 'chrome' ? [0.8, 0.8, 0.85] : settings.rims === 'black' ? [0.05, 0.05, 0.06] : [0.35, 0.35, 0.4];
       const wheelSize = settings.rims === 'large' ? 0.75 : 0.65;
       if (car.type === 'jet') {
-        addBox(data, [0, 0.04, 0], [width * 2.8, 0.05, length * 1.1], [0.01, 0.015, 0.02]);
         addBox(data, [0, 0.8, 0], [0.8, 0.6, length], body);
         addBox(data, [0, 0.8, length * 0.45], [0.5, 0.4, length * 0.25], body);
         addBox(data, [0, 0.75, 0], [width * 3, 0.12, length * 0.22], body);

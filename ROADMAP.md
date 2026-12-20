@@ -31,7 +31,7 @@ Implemented in this branch:
 ## Vehicle gameplay
 
 - Reverse driving with an R gear display and cumulative career distance.
-- Jet takeoff, climb, descent, landing, and visible landing gear.
+- Jet takeoff, WASD flight (W down, S up, A/D sideways), landing, and visible landing gear.
 - Round procedural tires and rims in both renderers.
 
 ## Graphics foundation

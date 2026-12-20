@@ -72,6 +72,26 @@ test('reverse driving moves backward in the city without losing distance', () =>
   assert.equal(state.gear, -1);
 });
 
+test('jet WASD controls ascend, descend, and move sideways', () => {
+  const state = logic.createState('fighter-jet', 'free-roam');
+  city.createCityState(state);
+  state.speed = 100;
+  state.flightMode = true;
+  state.flying = true;
+  state.altitude = 10;
+  const initialX = state.city.x;
+  for (let frame = 0; frame < 30; frame += 1) {
+    city.updateState(state, { right: true, brake: true }, 1 / 60, logic);
+  }
+  assert.ok(state.flightStrafe > 0);
+  assert.ok(state.verticalSpeed > 0);
+  assert.ok(state.city.x < initialX);
+  for (let frame = 0; frame < 30; frame += 1) {
+    city.updateState(state, { throttle: true }, 1 / 60, logic);
+  }
+  assert.ok(state.verticalSpeed < 0);
+});
+
 test('coordinate discoveries award each career location once', () => {
   const location = city.CITY_LOCATIONS[0];
   const profile = logic.createProfile();
