@@ -10,7 +10,8 @@
   const Materials = root.GameMaterials || (typeof require === 'function' ? require('./materials.js') : null);
   const Rain = root.RainEngine || (typeof require === 'function' ? require('./rain.js') : null);
   const Config = root.GameConfig || (typeof require === 'function' ? require('./config.js') : null);
-  if (!Geometry || !Materials || !Rain || !Config) throw new Error('Road mesh dependencies failed to load');
+  const Weapons = root.JetWeapons || (typeof require === 'function' ? require('./weapons.js') : null);
+  if (!Geometry || !Materials || !Rain || !Config || !Weapons) throw new Error('Road mesh dependencies failed to load');
   const M = Materials.MATERIALS;
   function clamp01(value) {
     return Math.min(1, Math.max(0, value));
@@ -100,6 +101,7 @@
         splashCount: Math.floor(quality.rainSplashes * rainAmount)
       });
     }
+    Weapons.addMesh(data, state);
     return data;
   }
 

@@ -6,7 +6,7 @@
     root.Activities = api;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  const ACTIVITIES = [
+  const BASE_ACTIVITIES = [
     {
       id: 'street-race', name: 'Street Race', type: 'race', x: 10000, z: 10000, reward: 500, xp: 200, time: 90, target: 5,
       description: 'Pass five ordered city checkpoints.',
@@ -48,6 +48,13 @@
       route: []
     }
   ];
+  const ACTIVITY_WORLD_SCALE = 100;
+  const ACTIVITIES = BASE_ACTIVITIES.map((activity) => ({
+    ...activity,
+    x: activity.x * ACTIVITY_WORLD_SCALE,
+    z: activity.z * ACTIVITY_WORLD_SCALE,
+    route: activity.route.map(([x, z]) => [x * ACTIVITY_WORLD_SCALE, z * ACTIVITY_WORLD_SCALE])
+  }));
 
   function getActivity(id) {
     return ACTIVITIES.find((activity) => activity.id === id) || null;

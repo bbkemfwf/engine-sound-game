@@ -10,7 +10,7 @@ Open `index.html` in a modern browser, or serve the folder locally:
 python3 -m http.server 8000
 ```
 
-Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City now uses a coordinate-based 100000 × 100000 metre world with 12 connected districts, a connected road grid, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, and coordinate-based discoveries. Audio starts after a user interaction, as required by browser autoplay rules.
+Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City now uses a coordinate-based 10000000 × 10000000 metre world with 12 connected districts, a connected road grid, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, and coordinate-based discoveries. Audio starts after a user interaction, as required by browser autoplay rules.
 
 ## Graphics
 
@@ -34,7 +34,7 @@ Checkpoints award 100 points and can extend time in timed modes. Rain reduces gr
 
 The garage contains 154 vehicles across hypercars, supercars, JDM, muscle, luxury, hot-hatch, and SUV classes, plus the fighter jet. Each entry has a procedural real-world-inspired body plan, performance stats, price, drivetrain, handling trim, and engine sound profile. Body, grille, headlight, taillight, wheel, and number-plate variations are generated from vehicle-specific design data; these are not licensed scan meshes. Cosmetic options for paint, metallic/gloss/pearlescent/matte finishes, rims, tint, livery, interior, body kit, and spoiler are free and visibly change the vehicle. Engine, brake, suspension, tyre, and exhaust upgrades cost money and improve performance or presentation. Regular vehicles can be purchased with race money; dealerships provide a 10% discount, and the fighter jet costs 1,000 checkpoint points.
 
-Each vehicle has a distinct 0–100 km/h target and a realistic top-speed estimate. Reference figures from [TimeTo100](https://timeto100.com/) are marked `reference`; other targets are estimates, not verified research for every variant. Hold **Space** and steer to drift with visible rear-wheel slip. Braking at standstill stops the car without reverse.
+Each vehicle has a distinct 0–100 km/h target and a realistic top-speed estimate. Reference figures from [TimeTo100](https://timeto100.com/) are marked `reference`; other targets are estimates, not verified research for every variant. Hold **Space** and steer to drift with visible rear-wheel slip. Hold **S** at a standstill to reverse; releasing **S** immediately stops backward motion.
 
 Races award money and XP. Money, XP, driver level, points, unlocks, and customization are saved in your browser profile. The fighter jet costs 1,000 checkpoint points. **Owner unlock** remains a local cheat that unlocks everything on this device and is not GitHub authentication.
 
@@ -47,10 +47,11 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 ## Controls
 
 - **W / Up arrow:** throttle; descend while flying the jet
-- **S / Down arrow:** brake to a stop; ascend while flying the jet
+- **S / Down arrow:** brake; hold at a stop to reverse, release to stop; ascend while flying the jet
 - **A / D or Left / Right arrows:** steer; turn the whole jet and its nose while flying
 - **Space:** handbrake and drift; alternate jet ascent
 - **F:** toggle jet flight and landing gear
+- **G:** fire the jet cannon; **R:** launch a missile (six missiles, reload by landing)
 - **C:** switch chase, hood, cinematic, and cockpit cameras
 - **E:** interact with nearby petrol, dealership, parking, or enterable-building landmarks
 - **X:** toggle automatic and manual transmission
@@ -62,7 +63,7 @@ Touch controls appear on touch devices and small screens.
 
 ## Tests
 
-The physics, modes, customization, progression, garage, unlock, open-world city, and 3D rain tests use Node's built-in test runner:
+The physics, modes, customization, progression, garage, unlock, open-world city, jet weapons, steering, and 3D rain tests use Node's built-in test runner:
 
 ```bash
 node --test tests/*.test.js

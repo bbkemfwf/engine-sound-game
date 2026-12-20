@@ -321,6 +321,58 @@
     }
   }
 
+  function updateSpeed(state, input, step, car, fuelFactor = 1) {
+    const throttle = input.throttle ? 1 : 0;
+    const brake = input.brake ? 1 : 0;
+    const handbrake = input.handbrake ? 1 : 0;
+    const speedRatio = clamp(Math.abs(state.speed) / Math.max(car.maxSpeed, 1), 0, 1);
+    const drivetrain = car.drivetrain || 'awd';
+    const drivetrainTraction = drivetrain === 'fwd' ? 0.92 : drivetrain === 'rwd' ? 1 : 1.06;
+    const reverseAllowed = car.type !== 'jet' || (!state.flightMode && !state.flying);
+    const reverseRequested = Boolean(brake && !throttle && reverseAllowed && state.speed <= 0.2);
+    let acceleration = state.speed < 0 ? 2.5 : -0.25 - state.speed * 0.015;
+    if (throttle && !reverseRequested) {
+      let drive = driveForce(state, car, drivetrainTraction, speedRatio, fuelFactor);
+      if (state.tractionControl && Math.abs(state.lateralVelocity) > 2.5 && speedRatio < 0.8) {
+        drive *= 0.72;
+        state.tractionActive = true;
+      }
+      acceleration += drive;
+    }
+    if (brake) {
+      if (state.speed > 0.2 || throttle || !reverseAllowed) {
+        let brakeForce = car.brake;
+        if (state.abs && state.speed > 0.2 && state.gripLevel < 0.95) {
+          brakeForce *= 0.9;
+          state.absActive = true;
+        }
+        acceleration -= brakeForce;
+      } else {
+        acceleration -= 5.5 * (1 - clamp(-state.speed / 12, 0, 1) * 0.65);
+      }
+    }
+    if (handbrake) acceleration -= state.speed * 0.35;
+    let nextSpeed = state.speed + acceleration * step;
+    if (state.speed < 0 && !brake) nextSpeed = 0;
+    if (!reverseRequested && state.speed >= 0 && nextSpeed < 0 && !brake) nextSpeed = 0;
+    state.speed = clamp(nextSpeed, -12, car.maxSpeed);
+    if (state.speed < 0 && !brake) state.speed = 0;
+    return state;
+  }
+
+  function steeringYawRate(speed, steer, car, grip, handbrake = false) {
+    const absoluteSpeed = Math.abs(speed);
+    if (!steer || absoluteSpeed < 0.05) return 0;
+    const speedRatio = clamp(absoluteSpeed / Math.max(car.maxSpeed, 1), 0, 1);
+    const steerAngle = 0.42 * (1 - speedRatio * 0.55);
+    const direction = speed < -0.2 ? -1 : 1;
+    const lowSpeedFactor = clamp(absoluteSpeed / 3, 0, 1);
+    const target = (absoluteSpeed / 2.8) * Math.tan(steerAngle) * steer * direction * lowSpeedFactor;
+    const maxLateralAcceleration = 9.81 * clamp(grip, 0.2, 1.4) * (handbrake ? 1.25 : 1);
+    const maxYawRate = maxLateralAcceleration / Math.max(absoluteSpeed, 4);
+    return clamp(target, -maxYawRate, maxYawRate) * (handbrake ? 1.35 : 1);
+  }
+
   function updatePresentation(state, input, step, car, previousGear) {
     const speedRatio = clamp(Math.abs(state.speed) / Math.max(car.maxSpeed, 1), 0, 1);
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -365,26 +417,7 @@
     const fogAmount = Number.isFinite(state.fogIntensity) ? state.fogIntensity : state.weather === 'fog' ? 1 : 0;
     const surfaceTarget = state.offRoad ? 0.55 : clamp(1 - rainAmount * 0.22 - fogAmount * 0.1, 0.55, 1);
     state.gripLevel += (surfaceTarget - state.gripLevel) * Math.min(1, step * 3);
-    const drivetrainTraction = drivetrain === 'fwd' ? 0.92 : drivetrain === 'rwd' ? 1 : 1.06;
-    let acceleration = -0.25 - state.speed * 0.015;
-    if (throttle) {
-      let drive = driveForce(state, car, drivetrainTraction, speedRatio);
-      if (state.tractionControl && Math.abs(state.lateralVelocity) > 2.5 && speedRatio < 0.8) {
-        drive *= 0.72;
-        state.tractionActive = true;
-      }
-      acceleration += drive;
-    }
-    if (brake) {
-      let brakeForce = state.speed > 0.2 ? car.brake : 3;
-      if (state.abs && state.speed > 0.2 && state.gripLevel < 0.95) {
-        brakeForce *= 0.9;
-        state.absActive = true;
-      }
-      acceleration -= brakeForce;
-    }
-    if (handbrake) acceleration -= state.speed * 0.35;
-    state.speed = clamp(state.speed + acceleration * step, 0, car.maxSpeed);
+    updateSpeed(state, input, step, car);
     updateFlight(state, input, step, car);
     const airborne = car.type === 'jet' && state.altitude > 2;
     const flightHeading = airborne && Number.isFinite(state.flightHeading) ? state.flightHeading : 0;
@@ -395,12 +428,12 @@
     state.weightTransfer += (targetTransfer - state.weightTransfer) * Math.min(1, step * 4);
     const drivetrainGrip = drivetrain === 'fwd' ? 0.96 : drivetrain === 'rwd' ? 1 : 1.04;
     const grip = car.grip * state.gripLevel * drivetrainGrip * (handbrake ? 0.25 : 1) * (1 - Math.abs(state.weightTransfer) * 0.05);
-    const steeringDirection = state.speed < -0.2 ? -1 : 1;
     let steeringGrip = grip;
     if (drivetrain === 'fwd') steeringGrip *= 1 - throttle * speedRatio * 0.18;
     if (drivetrain === 'rwd') steeringGrip *= 1 + throttle * speedRatio * 0.1;
     if (drivetrain === 'awd') steeringGrip *= 1.03;
-    if (!airborne) state.lateralVelocity += steer * steeringDirection * (3 + Math.abs(state.speed) * 0.07) * car.handling * steeringGrip * step / (1 + Math.abs(state.speed) * 0.01);
+    const yawRate = steeringYawRate(state.speed, steer, car, steeringGrip, Boolean(handbrake));
+    if (!airborne) state.lateralVelocity += yawRate * (2.8 + Math.abs(state.speed) * 0.08) * car.handling * step;
     if (!airborne && handbrake && steer && Math.abs(state.speed) > 10) state.lateralVelocity += steer * speedRatio * (car.drift || 0.5) * 1.1 * step;
     state.lateralVelocity -= curveForce;
     state.lateralVelocity *= Math.pow(handbrake ? 0.35 : drivetrain === 'awd' ? 0.1 : 0.12, step);
@@ -487,6 +520,8 @@
     rgbToHex,
     customizationStats,
     updateThrottleBoost,
+    updateSpeed,
+    steeringYawRate,
     driveForce,
     purchaseUpgrade,
     claimReward,

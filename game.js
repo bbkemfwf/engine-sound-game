@@ -52,6 +52,9 @@
     activityStatus: document.getElementById('activity-status'),
     transmission: document.getElementById('transmission'),
     flight: document.getElementById('flight'),
+    weaponsStatus: document.getElementById('weapons-status'),
+    fireGun: document.getElementById('fire-gun'),
+    fireMissile: document.getElementById('fire-missile'),
     camera: document.getElementById('camera'),
     photoMode: document.getElementById('photo-mode'),
     photoZoom: document.getElementById('photo-zoom'),
@@ -103,7 +106,9 @@
     brake: false,
     left: false,
     right: false,
-    handbrake: false
+    handbrake: false,
+    gun: false,
+    missileQueued: false
   };
   const CAMERA_MODES = ['Chase', 'Hood', 'Cinematic', 'Cockpit'];
   const CAMERA_MODE_VALUES = [0, 1, 2, 4];
@@ -158,6 +163,13 @@
     return;
   }
 
+  function migrateCityPosition(position) {
+    if (!position || typeof position !== 'object') return position;
+    const worldSize = Number(position.worldSize);
+    if (Number.isFinite(worldSize) && worldSize > 0) return position;
+    return { ...position, worldSize: 100000 };
+  }
+
   function loadProfile() {
     const base = logic.createProfile();
     try {
@@ -166,6 +178,7 @@
       return {
         ...base,
         ...saved,
+        cityPosition: migrateCityPosition(saved.cityPosition),
         points: Number.isFinite(saved.points) ? Math.max(0, saved.points) : base.points,
         jetUnlocked: typeof saved.jetUnlocked === 'boolean' ? saved.jetUnlocked : base.jetUnlocked,
         money: Number.isFinite(saved.money) ? Math.max(0, saved.money) : base.money,
@@ -491,6 +504,8 @@
     input.left = false;
     input.right = false;
     input.handbrake = false;
+    input.gun = false;
+    input.missileQueued = false;
     document.querySelectorAll('[data-control].active').forEach((button) => button.classList.remove('active'));
   }
 
@@ -690,6 +705,8 @@
     const jetSelected = logic.getCar(state.carId).type === 'jet';
     ui.flight.textContent = jetSelected ? `Flight: ${state.flightMode ? 'On' : 'Off'}` : 'Jet Flight';
     ui.flight.disabled = !jetSelected;
+    if (ui.weaponsStatus) ui.weaponsStatus.textContent = jetSelected ? `Guns ready · Missiles ${Number.isFinite(state.missiles) ? state.missiles : 6}` : 'Jet weapons';
+    document.querySelectorAll('[data-control="gun"], [data-control="missileQueued"]').forEach((button) => { button.disabled = !jetSelected; });
     ui.camera.textContent = `Camera: ${CAMERA_MODES[CAMERA_MODE_VALUES.indexOf(cameraMode)]}`;
     ui.photoMode.textContent = photoMode ? 'Exit Photo' : 'Photo Mode';
     ui.gameShell.classList.toggle('photo-mode', photoMode);
@@ -797,6 +814,7 @@
         logic.updateState(state, input, dt);
         discovered = logic.discoverLocations(profile, state.progress);
       }
+      if (window.JetWeapons) window.JetWeapons.update(state, input, dt);
       if (activities && state.activity) {
         const previousStatus = state.activity.status;
         activities.updateActivity(state, dt, logic, profile);
@@ -851,7 +869,9 @@
     ArrowLeft: 'left',
     KeyD: 'right',
     ArrowRight: 'right',
-    Space: 'handbrake'
+    Space: 'handbrake',
+    KeyG: 'gun',
+    KeyR: 'missileQueued'
   };
 
   window.addEventListener('keydown', (event) => {
@@ -867,6 +887,10 @@
     }
     const control = keyMap[event.code];
     if (control) {
+      if (control === 'missileQueued' && event.repeat) {
+        event.preventDefault();
+        return;
+      }
       input[control] = true;
       ensureAudio();
       event.preventDefault();
