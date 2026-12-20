@@ -38,7 +38,7 @@ test('software renderer draws detailed city rain and road scenes', () => {
   jetState.timeOfDay = 'day';
   jetState.weather = 'clear';
   jetState.altitude = 5;
-  jetState.landingGear = true;
+  jetState.landingGear = false;
   renderer.render(jetState, { throttle: true }, 0, 16);
   const roadState = logic.createState('comet', 'time-trial');
   roadState.timeOfDay = 'day';

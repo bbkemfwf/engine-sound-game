@@ -280,6 +280,25 @@
       }
     }
 
+    function buildShadowMesh(car) {
+      const data = emptyData();
+      const segments = 20;
+      const radiusX = car.width * 1.5;
+      const radiusZ = car.length * 0.65;
+      for (let index = 0; index < segments; index += 1) {
+        const angle0 = (index / segments) * Math.PI * 2;
+        const angle1 = ((index + 1) / segments) * Math.PI * 2;
+        addTriangle(
+          data,
+          [0, 0.055, 0],
+          [Math.cos(angle0) * radiusX, 0.055, Math.sin(angle0) * radiusZ],
+          [Math.cos(angle1) * radiusX, 0.055, Math.sin(angle1) * radiusZ],
+          [0.01, 0.015, 0.02]
+        );
+      }
+      return data;
+    }
+
     function buildWorldMesh(state) {
       const data = emptyData();
       const progress = state.progress;
@@ -296,7 +315,7 @@
       const halfRoad = logic.ROAD_HALF_WIDTH;
       const railHeight = city ? 0.08 : 0.55;
       const railColor = city ? [0.35, 0.35, 0.38] : [0.32, 0.36, 0.42];
-      for (let distance = progress - 40; distance < progress + 200; distance += 4) {
+      for (let distance = progress - 80; distance < progress + 200; distance += 4) {
         const nextDistance = distance + 4;
         const x0 = city ? 0 : -logic.curveAt(distance);
         const x1 = city ? 0 : -logic.curveAt(nextDistance);
@@ -404,6 +423,8 @@
       const rimColor = settings.rims === 'chrome' ? [0.8, 0.8, 0.85] : settings.rims === 'black' ? [0.05, 0.05, 0.06] : [0.35, 0.35, 0.4];
       const wheelSize = settings.rims === 'large' ? 0.75 : 0.65;
       if (car.type === 'jet') {
+        const gearRetracted = Boolean(state && state.landingGear === false);
+        const gearLift = gearRetracted ? 0.38 : 0;
         addBox(data, [0, 0.8, 0], [0.8, 0.6, length], body);
         addBox(data, [0, 0.8, length * 0.45], [0.5, 0.4, length * 0.25], body);
         addBox(data, [0, 0.75, 0], [width * 3, 0.12, length * 0.22], body);
@@ -412,14 +433,12 @@
         addBox(data, [0, 1.35, -length * 0.35], [0.12, 0.8, length * 0.12], body);
         addBox(data, [-0.45, 0.65, -length * 0.4], [0.35, 0.35, length * 0.18], dark);
         addBox(data, [0.45, 0.65, -length * 0.4], [0.35, 0.35, length * 0.18], dark);
-        if (!state || state.landingGear !== false) {
-          addBox(data, [-0.45, 0.45, length * 0.25], [0.12, 0.6, 0.12], dark);
-          addBox(data, [0.45, 0.45, length * 0.25], [0.12, 0.6, 0.12], dark);
-          addCylinder(data, [-0.45, 0.18, length * 0.25], 0.18, 0.16, 10, dark);
-          addCylinder(data, [0.45, 0.18, length * 0.25], 0.18, 0.16, 10, dark);
-          addBox(data, [0, 0.45, -length * 0.35], [0.12, 0.6, 0.12], dark);
-          addCylinder(data, [0, 0.18, -length * 0.35], 0.16, 0.14, 10, dark);
-        }
+        addBox(data, [-0.45, 0.45 + gearLift, length * 0.25], [0.12, 0.6, 0.12], dark);
+        addBox(data, [0.45, 0.45 + gearLift, length * 0.25], [0.12, 0.6, 0.12], dark);
+        addCylinder(data, [-0.45, 0.18 + gearLift, length * 0.25], 0.18, 0.16, 10, dark);
+        addCylinder(data, [0.45, 0.18 + gearLift, length * 0.25], 0.18, 0.16, 10, dark);
+        addBox(data, [0, 0.45 + gearLift, -length * 0.35], [0.12, 0.6, 0.12], dark);
+        addCylinder(data, [0, 0.18 + gearLift, -length * 0.35], 0.16, 0.14, 10, dark);
         return data;
       }
       const model = car.model || {};
@@ -508,6 +527,7 @@
 
     const worldMesh = createMesh();
     const carMesh = createMesh();
+    const shadowMesh = createMesh();
     const identity = identityMatrix();
     let renderedCarKey = null;
 
@@ -517,6 +537,7 @@
       const carKey = `${car.id}:${JSON.stringify(customization)}:${state.landingGear ? 1 : 0}`;
       if (renderedCarKey !== carKey) {
         updateMesh(carMesh, buildCarMesh(car, customization, state));
+        updateMesh(shadowMesh, car.type === 'jet' ? buildShadowMesh(car) : emptyData());
         renderedCarKey = carKey;
       }
       const cityEngine = window.CityEngine;
@@ -549,8 +570,17 @@
         }
       }
       if (altitude) {
-        eye[1] += altitude;
-        target[1] += altitude;
+        if (car.type === 'jet' && cameraMode === 0) {
+          const forwardX = target[0] - eye[0];
+          const forwardZ = target[2] - eye[2];
+          const forwardLength = Math.hypot(forwardX, forwardZ) || 1;
+          const distance = 8 + Math.min(altitude, 64);
+          eye = [carX - (forwardX / forwardLength) * distance, altitude + 3.4, carZ - (forwardZ / forwardLength) * distance];
+          target = [carX + (forwardX / forwardLength) * 10, 1 + altitude * 0.5, carZ + (forwardZ / forwardLength) * 10];
+        } else {
+          eye[1] += altitude;
+          target[1] += altitude;
+        }
       }
       const palettes = {
         day: { sky: [0.12, 0.2, 0.32], light: [0.95, 0.9, 0.78], ambient: [0.32, 0.38, 0.48], reflection: [0.35, 0.55, 0.8], fog: [0.12, 0.18, 0.26] },
@@ -578,6 +608,10 @@
       gl.uniform1f(uniforms.vehicle, 0);
       gl.uniformMatrix4fv(uniforms.model, false, identity);
       drawMesh(worldMesh);
+      if (car.type === 'jet') {
+        gl.uniformMatrix4fv(uniforms.model, false, carModel(carX, 0, carZ, angle));
+        drawMesh(shadowMesh);
+      }
       gl.uniform1f(uniforms.vehicle, 1);
       gl.uniformMatrix4fv(uniforms.model, false, carModel(carX, altitude, carZ, angle));
       drawMesh(carMesh);
