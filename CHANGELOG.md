@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Build 30 map-wide streamed stores
+
+- Added deterministic shop generation throughout city blocks as the player explores, instead of relying only on fixed store locations.
+- Added a map-wide directory with a 3×3 set of real shops in each of the 12 districts, with stable IDs and working minimap navigation.
+- Validated streamed store positions against roads, sidewalks, building footprints, and existing named stores; retained real catalogs and interactions.
+- Added district coverage, placement, determinism, travel-streaming, and interaction tests; all 116 tests pass.
+
 ## Unreleased — Build 29 stores, inventory, and persistent navigation
 
 - Added real catalogs for 35 additional store formats, with unique sidewalk locations and working purchases.

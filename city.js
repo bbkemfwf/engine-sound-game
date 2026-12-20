@@ -1217,6 +1217,22 @@
     return data;
   }
 
+  if (OnFoot.configureCity) {
+    OnFoot.configureCity({
+      CITY_SIZE,
+      BLOCK_SIZE,
+      ROAD_HALF_WIDTH,
+      MAJOR_ROAD_HALF_WIDTH,
+      MAJOR_ROAD_INTERVAL,
+      VIEW_DISTANCE,
+      DISTRICTS,
+      getDistrictAt,
+      isRoadAt,
+      isSidewalkAt,
+      collidesWithBuilding
+    });
+  }
+
   return {
     CITY_SIZE,
     BLOCK_SIZE,

@@ -86,13 +86,185 @@
     return WEAPONS.find((weapon) => weapon.id === id) || null;
   }
 
-  function getStores() {
-    const size = worldSize();
+  const PROCEDURAL_STORE_TYPES = STORE_LAYOUT
+    .map((store) => ({ name: store.name, type: store.type }))
+    .filter((entry, index, entries) => entries.findIndex((candidate) => candidate.type === entry.type) === index);
+  const proceduralStoreCache = new Map();
+  let cityProvider = null;
+  let storeStreamKey = '';
+  let streamedStores = [];
+  let mapStores = null;
+
+  function configureCity(provider) {
+    cityProvider = provider && Number.isFinite(provider.CITY_SIZE) ? provider : null;
+    proceduralStoreCache.clear();
+    storeStreamKey = '';
+    streamedStores = [];
+    mapStores = null;
+  }
+
+  function getFixedStores() {
+    const size = cityProvider && Number.isFinite(cityProvider.CITY_SIZE) ? cityProvider.CITY_SIZE : worldSize();
     return STORE_LAYOUT.map((store) => ({
       ...store,
       x: Number.isFinite(store.x) ? store.x : clamp(store.fx * size + 10, 20, size - 20),
       z: Number.isFinite(store.z) ? store.z : clamp(store.fz * size + 10, 20, size - 20)
     }));
+  }
+
+  function storeHash(x, z, salt = 0) {
+    const value = Math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453123;
+    return value - Math.floor(value);
+  }
+
+  function storeRoadOffset(road, provider) {
+    const blockSize = provider.BLOCK_SIZE || 100;
+    const majorInterval = provider.MAJOR_ROAD_INTERVAL || blockSize * 5;
+    const major = road % majorInterval === 0;
+    const halfWidth = major
+      ? provider.MAJOR_ROAD_HALF_WIDTH || 9
+      : provider.ROAD_HALF_WIDTH || 6;
+    return halfWidth + 2;
+  }
+
+  function validStorePosition(x, z, provider) {
+    const size = provider.CITY_SIZE;
+    if (x < 10 || z < 10 || x > size - 10 || z > size - 10) return false;
+    if (provider.isRoadAt(x, z) || !provider.isSidewalkAt(x, z)) return false;
+    return !provider.collidesWithBuilding(x, z);
+  }
+
+  function generateBlockStore(blockX, blockZ) {
+    const provider = cityProvider;
+    if (!provider) return null;
+    const blockSize = provider.BLOCK_SIZE || 100;
+    const maxBlock = Math.ceil(provider.CITY_SIZE / blockSize) - 1;
+    if (blockX < 0 || blockZ < 0 || blockX > maxBlock || blockZ > maxBlock) return null;
+    const left = blockX * blockSize;
+    const right = left + blockSize;
+    const bottom = blockZ * blockSize;
+    const top = bottom + blockSize;
+    const leftOffset = storeRoadOffset(left, provider);
+    const rightOffset = storeRoadOffset(right, provider);
+    const bottomOffset = storeRoadOffset(bottom, provider);
+    const topOffset = storeRoadOffset(top, provider);
+    const candidates = [
+      [left + blockSize / 2, bottom + bottomOffset],
+      [left + blockSize / 2, top - topOffset],
+      [left + leftOffset, bottom + blockSize / 2],
+      [right - rightOffset, bottom + blockSize / 2],
+      [left + leftOffset, bottom + bottomOffset],
+      [right - rightOffset, bottom + bottomOffset],
+      [left + leftOffset, top - topOffset],
+      [right - rightOffset, top - topOffset]
+    ];
+    const rotation = Math.floor(storeHash(blockX, blockZ, 301) * candidates.length);
+    const orderedCandidates = candidates.slice(rotation).concat(candidates.slice(0, rotation));
+    const fixedStores = getFixedStores();
+    for (const [x, z] of orderedCandidates) {
+      if (!validStorePosition(x, z, provider)) continue;
+      if (fixedStores.some((store) => Math.hypot(store.x - x, store.z - z) < 15)) continue;
+      const type = PROCEDURAL_STORE_TYPES[Math.floor(storeHash(blockX, blockZ, 302) * PROCEDURAL_STORE_TYPES.length)];
+      const district = provider.getDistrictAt ? provider.getDistrictAt(x, z) : null;
+      return {
+        id: `procedural-${blockX}-${blockZ}`,
+        name: `${type.name} · ${district ? district.name : 'City'}`,
+        type: type.type,
+        x,
+        z,
+        procedural: true,
+        blockX,
+        blockZ,
+        district: district ? district.name : ''
+      };
+    }
+    return null;
+  }
+
+  function findMapStore(centerX, centerZ) {
+    const provider = cityProvider;
+    const blockSize = provider.BLOCK_SIZE || 100;
+    const maxBlock = Math.ceil(provider.CITY_SIZE / blockSize) - 1;
+    for (let radius = 0; radius <= 4; radius += 1) {
+      for (let offsetX = -radius; offsetX <= radius; offsetX += 1) {
+        for (let offsetZ = -radius; offsetZ <= radius; offsetZ += 1) {
+          if (radius > 0 && Math.max(Math.abs(offsetX), Math.abs(offsetZ)) !== radius) continue;
+          const blockX = centerX + offsetX;
+          const blockZ = centerZ + offsetZ;
+          if (blockX < 0 || blockZ < 0 || blockX > maxBlock || blockZ > maxBlock) continue;
+          const cacheKey = `${blockX}:${blockZ}`;
+          if (!proceduralStoreCache.has(cacheKey)) {
+            proceduralStoreCache.set(cacheKey, generateBlockStore(blockX, blockZ));
+          }
+          const store = proceduralStoreCache.get(cacheKey);
+          if (store) return store;
+        }
+      }
+    }
+    return null;
+  }
+
+  function getMapStores() {
+    if (!cityProvider) return [];
+    if (mapStores) return mapStores;
+    const provider = cityProvider;
+    const blockSize = provider.BLOCK_SIZE || 100;
+    const maxBlock = Math.ceil(provider.CITY_SIZE / blockSize) - 1;
+    const districts = Array.isArray(provider.DISTRICTS) ? provider.DISTRICTS : [];
+    const stores = [];
+    districts.forEach((district) => {
+      for (let gridX = 0; gridX < 3; gridX += 1) {
+        for (let gridZ = 0; gridZ < 3; gridZ += 1) {
+          const x = district.minX + ((gridX + 0.5) / 3) * (district.maxX - district.minX);
+          const z = district.minZ + ((gridZ + 0.5) / 3) * (district.maxZ - district.minZ);
+          const centerX = clamp(Math.floor(x / blockSize), 0, maxBlock);
+          const centerZ = clamp(Math.floor(z / blockSize), 0, maxBlock);
+          const store = findMapStore(centerX, centerZ);
+          if (store) stores.push(store);
+        }
+      }
+    });
+    mapStores = Array.from(new Map(stores.map((store) => [store.id, store])).values());
+    return mapStores;
+  }
+
+  function updateStoreStream(city) {
+    const provider = cityProvider;
+    if (!provider || !city) {
+      streamedStores = [];
+      return;
+    }
+    const blockSize = provider.BLOCK_SIZE || 100;
+    const maxBlock = Math.ceil(provider.CITY_SIZE / blockSize) - 1;
+    const centerX = clamp(Math.floor(city.x / blockSize), 0, maxBlock);
+    const centerZ = clamp(Math.floor(city.z / blockSize), 0, maxBlock);
+    const key = `${centerX}:${centerZ}`;
+    if (key === storeStreamKey) return;
+    storeStreamKey = key;
+    const viewDistance = provider.VIEW_DISTANCE || 180;
+    const radius = Math.max(2, Math.ceil(viewDistance / blockSize) + 1);
+    const nextStores = [];
+    for (let blockX = centerX - radius; blockX <= centerX + radius; blockX += 1) {
+      for (let blockZ = centerZ - radius; blockZ <= centerZ + radius; blockZ += 1) {
+        const cacheKey = `${blockX}:${blockZ}`;
+        if (!proceduralStoreCache.has(cacheKey)) {
+          proceduralStoreCache.set(cacheKey, generateBlockStore(blockX, blockZ));
+        }
+        const store = proceduralStoreCache.get(cacheKey);
+        if (store && Math.hypot(store.x - city.x, store.z - city.z) <= viewDistance * 2) nextStores.push(store);
+      }
+    }
+    streamedStores = nextStores;
+    if (proceduralStoreCache.size > 4096) proceduralStoreCache.clear();
+  }
+
+  function getStores(state) {
+    const fixedStores = getFixedStores();
+    const districtStores = getMapStores();
+    if (!state || !state.city || !cityProvider) return fixedStores.concat(districtStores);
+    updateStoreStream(state.city);
+    const districtIds = new Set(districtStores.map((store) => store.id));
+    return fixedStores.concat(districtStores, streamedStores.filter((store) => !districtIds.has(store.id)));
   }
 
   const ITEM_CATALOG = {};
@@ -344,8 +516,9 @@
 
   function getNearbyStore(state, radius = 7) {
     ensureState(state);
-    const player = state.player;
-    return getStores().find((store) => Math.hypot(store.x - player.x, store.z - player.z) <= radius) || null;
+    const position = state.onFoot ? state.player : state.city;
+    if (!position) return null;
+    return getStores(state).find((store) => Math.hypot(store.x - position.x, store.z - position.z) <= radius) || null;
   }
 
   function getNearbyPedestrian(state, radius = 3) {
@@ -767,7 +940,7 @@
     const city = state.city;
     if (!city) return;
     const viewDistance = root.CityEngine && Number.isFinite(root.CityEngine.VIEW_DISTANCE) ? root.CityEngine.VIEW_DISTANCE : 180;
-    getStores().forEach((store) => {
+    getStores(state).forEach((store) => {
       if (Math.hypot(store.x - city.x, store.z - city.z) > viewDistance) return;
       const color = store.type === 'market' ? [0.1, 0.8, 0.35] : [0.95, 0.55, 0.08];
       Geometry.addBox(data, [store.x, 1.5, store.z], [2.4, 3, 2.4], color, M.BUILDING);
@@ -805,6 +978,7 @@
   return {
     WEAPONS,
     ensureState,
+    configureCity,
     getStores,
     getStoreItems,
     getItem: findItem,

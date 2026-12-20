@@ -910,7 +910,7 @@
       });
     }
     if (window.OnFoot) {
-      window.OnFoot.getStores().forEach((store) => {
+      window.OnFoot.getStores(state).forEach((store) => {
         context.fillStyle = store.type === 'market' ? '#22c55e' : '#f97316';
         context.beginPath();
         context.arc((store.x / citySize) * size, (store.z / citySize) * size, 3, 0, Math.PI * 2);
@@ -1288,7 +1288,7 @@
       const clickX = logic.clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
       const clickY = logic.clamp((event.clientY - bounds.top) / bounds.height, 0, 1);
       const citySize = window.CityEngine.CITY_SIZE;
-      const candidates = window.OnFoot.getStores().filter((entry) => Math.hypot(entry.x / citySize - clickX, entry.z / citySize - clickY) < 0.06);
+      const candidates = window.OnFoot.getStores(state).filter((entry) => Math.hypot(entry.x / citySize - clickX, entry.z / citySize - clickY) < 0.06);
       let store = candidates[0] || null;
       if (candidates.length > 1) {
         const currentIndex = candidates.findIndex((entry) => state.navigation && entry.id === state.navigation.storeId);
