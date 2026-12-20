@@ -230,6 +230,14 @@
         addBox(data, [x + halfRoad + 0.35, 1.5, checkpoint], [0.5, 3, 0.5], cyan);
         addBox(data, [x, 3.1, checkpoint], [halfRoad * 2 + 1.2, 0.35, 0.5], cyan);
       }
+      if (state.weather === 'rain') {
+        for (let index = 0; index < 60; index += 1) {
+          const rainX = Math.sin(index * 12.9898) * 18;
+          const rainZ = progress - 20 + (index * 17) % 220;
+          const rainY = (index * 1.37 + progress * 0.2) % 10;
+          addBox(data, [rainX, rainY, rainZ], [0.025, 0.8, 0.025], [0.35, 0.5, 0.65]);
+        }
+      }
       return data;
     }
 
@@ -311,16 +319,40 @@
         addBox(data, [-bodyWidth * 0.52, 0.55 + rideHeight, 0], [0.18, 0.35, bodyLength * 0.75], body);
         addBox(data, [bodyWidth * 0.52, 0.55 + rideHeight, 0], [0.18, 0.35, bodyLength * 0.75], body);
       }
+      addBox(data, [0, 0.015, 0], [bodyWidth * 1.35, 0.025, bodyLength * 1.2], [0.005, 0.006, 0.008]);
+      const bumper = [0.08, 0.09, 0.11];
+      addBox(data, [0, bodyY - 0.18, bodyLength * 0.48], [bodyWidth * 0.96, 0.22, 0.18], bumper);
+      addBox(data, [0, bodyY - 0.18, -bodyLength * 0.48], [bodyWidth * 0.96, 0.22, 0.18], bumper);
+      addBox(data, [0, bodyY + 0.02, bodyLength * 0.51], [bodyWidth * 0.42, 0.22, 0.08], dark);
+      addBox(data, [0, bodyY + 0.02, bodyLength * 0.56], [bodyWidth * 0.34, 0.12, 0.04], rimColor);
+      [-1, 1].forEach((side) => {
+        addBox(data, [side * bodyWidth * 0.58, cabinY - 0.05, cabinOffset + bodyLength * 0.18], [0.22, 0.16, 0.28], body);
+        addBox(data, [side * bodyWidth * 0.51, bodyY + 0.02, -bodyLength * 0.05], [0.06, 0.06, 0.22], rimColor);
+        addBox(data, [side * bodyWidth * 0.25, 0.22, -bodyLength * 0.52], [0.16, 0.16, 0.22], rimColor);
+      });
+      [-wheelX, wheelX].forEach((x) => {
+        [-wheelZ, wheelZ].forEach((z) => {
+          const outer = x > 0 ? 0.18 : -0.18;
+          addBox(data, [x + outer, 0.35 + rideHeight, z], [0.08, actualWheelSize * 0.72, actualWheelSize * 0.72], [0.28, 0.3, 0.34]);
+          addBox(data, [x + outer * 1.2, 0.35 + rideHeight, z], [0.06, actualWheelSize * 0.32, actualWheelSize * 0.32], [0.75, 0.12, 0.08]);
+          for (let spoke = 0; spoke < 4; spoke += 1) {
+            const angle = spoke * Math.PI / 2;
+            addBox(data, [x + outer * 1.25, 0.35 + rideHeight + Math.sin(angle) * actualWheelSize * 0.25, z + Math.cos(angle) * actualWheelSize * 0.25], [0.05, 0.08, actualWheelSize * 0.5], rimColor);
+          }
+        });
+      });
       return data;
     }
 
     function shade(color, normal, depth) {
       const light = normalize([0.4, 0.8, 0.3]);
+      const reflection = normalize([0.4, 0.8, -0.3]);
       const diffuse = 0.35 + 0.65 * Math.abs(dot(normal, light));
+      const specular = Math.pow(Math.max(0, dot(normal, reflection)), 32) * 0.22;
       const fog = Math.min(1, Math.max(0, (depth - 70) / 150));
       const fogColor = [0.03, 0.06, 0.1];
       const channels = color.map((channel, index) => {
-        const lit = channel * diffuse;
+        const lit = channel * diffuse + specular * (index === 2 ? 1 : 0.8);
         const mixed = lit + (fogColor[index] - lit) * fog;
         return Math.round(Math.min(1, Math.max(0, mixed)) * 255);
       });

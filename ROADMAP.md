@@ -28,6 +28,13 @@ Implemented in this branch:
 - Opening main menu with Play, Garage, Career, and Settings actions.
 - Free Roam City with a 10 km × 10 km coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
 
+## Graphics foundation
+
+- PBR-inspired WebGL lighting with specular highlights, Fresnel reflections, procedural surface variation, weather-aware fog, and tone mapping.
+- Detailed procedural vehicle parts, architectural details, contact shadows, road wear, puddles, and rain particles in city and road modes.
+- Software-renderer specular shading and matching geometry improvements.
+- Reflection probes, shadow maps, ambient occlusion, and high-resolution texture assets remain later work.
+
 ## Phase 2 — Environment and renderer expansion
 
 - Share geometry and matrix utilities between renderers to reduce duplication.

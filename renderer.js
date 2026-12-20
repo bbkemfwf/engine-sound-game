@@ -12,6 +12,7 @@
       uniform mat4 uModel;
       varying vec3 vColor;
       varying vec3 vNormal;
+      varying vec3 vWorldPosition;
       varying float vDepth;
       void main() {
         vec4 worldPosition = uModel * vec4(aPosition, 1.0);
@@ -19,22 +20,62 @@
         gl_Position = uProjection * viewPosition;
         vColor = aColor;
         vNormal = normalize((uModel * vec4(aNormal, 0.0)).xyz);
+        vWorldPosition = worldPosition.xyz;
         vDepth = -viewPosition.z;
       }
     `;
     const fragmentSource = `
-      precision mediump float;
+      precision highp float;
       varying vec3 vColor;
       varying vec3 vNormal;
+      varying vec3 vWorldPosition;
       varying float vDepth;
       uniform vec3 uLightDirection;
+      uniform vec3 uLightColor;
+      uniform vec3 uAmbientColor;
+      uniform vec3 uSkyColor;
+      uniform vec3 uFogColor;
+      uniform vec3 uCameraPosition;
+      uniform float uWetness;
+      uniform float uVehicle;
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
       void main() {
         vec3 normal = normalize(vNormal);
-        float diffuse = 0.35 + 0.65 * abs(dot(normal, normalize(uLightDirection)));
-        vec3 color = vColor * diffuse;
-        float fogFactor = clamp((vDepth - 70.0) / 150.0, 0.0, 1.0);
-        vec3 fogColor = vec3(0.03, 0.06, 0.10);
-        color = mix(color, fogColor, fogFactor);
+        vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
+        if (dot(normal, viewDirection) < 0.0) normal = -normal;
+        vec3 lightDirection = normalize(uLightDirection);
+        float diffuse = max(dot(normal, lightDirection), 0.0);
+        float bounce = max(dot(normal, -lightDirection), 0.0) * 0.12;
+        float grain = noise(vWorldPosition.xz * 1.7) * 0.65 + noise(vWorldPosition.xz * 7.3) * 0.35;
+        vec3 base = vColor * (0.92 + grain * 0.16);
+        float luminance = dot(base, vec3(0.299, 0.587, 0.114));
+        float horizontal = clamp(normal.y, 0.0, 1.0);
+        float paint = uVehicle * smoothstep(0.16, 0.62, luminance);
+        float wetRoad = (1.0 - uVehicle) * horizontal * uWetness;
+        float shininess = mix(18.0, 96.0, paint) + wetRoad * 72.0;
+        vec3 halfDirection = normalize(lightDirection + viewDirection);
+        float specular = pow(max(dot(normal, halfDirection), 0.0), shininess);
+        float specularStrength = uVehicle * (0.16 + paint * 0.62) + wetRoad * 0.42 + (1.0 - uVehicle) * (1.0 - horizontal) * 0.1;
+        vec3 ambient = uAmbientColor * (0.55 + 0.45 * normal.y);
+        vec3 color = base * (ambient + uLightColor * (diffuse * 0.85 + bounce));
+        color += uLightColor * specular * specularStrength;
+        float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.0);
+        float reflectivity = uVehicle * (0.1 + paint * 0.28) + wetRoad * 0.34 + (1.0 - uVehicle) * (1.0 - horizontal) * 0.08;
+        vec3 reflection = uSkyColor * (0.65 + 0.35 * horizontal);
+        color = mix(color, reflection, clamp(fresnel * reflectivity, 0.0, 0.55));
+        float fogFactor = clamp((vDepth - 90.0) / 260.0, 0.0, 0.85);
+        fogFactor = max(fogFactor, uWetness * clamp((vDepth - 35.0) / 180.0, 0.0, 0.55));
+        color = mix(color, uFogColor, fogFactor);
+        color = color / (color + vec3(0.85));
+        color = pow(max(color, 0.0), vec3(1.0 / 2.2));
         gl_FragColor = vec4(color, 1.0);
       }
     `;
@@ -67,7 +108,14 @@
       projection: gl.getUniformLocation(program, 'uProjection'),
       view: gl.getUniformLocation(program, 'uView'),
       model: gl.getUniformLocation(program, 'uModel'),
-      light: gl.getUniformLocation(program, 'uLightDirection')
+      light: gl.getUniformLocation(program, 'uLightDirection'),
+      lightColor: gl.getUniformLocation(program, 'uLightColor'),
+      ambientColor: gl.getUniformLocation(program, 'uAmbientColor'),
+      skyColor: gl.getUniformLocation(program, 'uSkyColor'),
+      fogColor: gl.getUniformLocation(program, 'uFogColor'),
+      cameraPosition: gl.getUniformLocation(program, 'uCameraPosition'),
+      wetness: gl.getUniformLocation(program, 'uWetness'),
+      vehicle: gl.getUniformLocation(program, 'uVehicle')
     };
 
     function createMesh() {
@@ -315,6 +363,14 @@
         addBox(data, [x + halfRoad + 0.35, 1.5, checkpoint], [0.5, 3, 0.5], cyan);
         addBox(data, [x, 3.1, checkpoint], [halfRoad * 2 + 1.2, 0.35, 0.5], cyan);
       }
+      if (state.weather === 'rain') {
+        for (let index = 0; index < 60; index += 1) {
+          const rainX = Math.sin(index * 12.9898) * 18;
+          const rainZ = progress - 20 + (index * 17) % 220;
+          const rainY = (index * 1.37 + progress * 0.2) % 10;
+          addBox(data, [rainX, rainY, rainZ], [0.025, 0.8, 0.025], [0.35, 0.5, 0.65]);
+        }
+      }
       return data;
     }
 
@@ -396,6 +452,28 @@
         addBox(data, [-bodyWidth * 0.52, 0.55 + rideHeight, 0], [0.18, 0.35, bodyLength * 0.75], body);
         addBox(data, [bodyWidth * 0.52, 0.55 + rideHeight, 0], [0.18, 0.35, bodyLength * 0.75], body);
       }
+      addBox(data, [0, 0.015, 0], [bodyWidth * 1.35, 0.025, bodyLength * 1.2], [0.005, 0.006, 0.008]);
+      const bumper = [0.08, 0.09, 0.11];
+      addBox(data, [0, bodyY - 0.18, bodyLength * 0.48], [bodyWidth * 0.96, 0.22, 0.18], bumper);
+      addBox(data, [0, bodyY - 0.18, -bodyLength * 0.48], [bodyWidth * 0.96, 0.22, 0.18], bumper);
+      addBox(data, [0, bodyY + 0.02, bodyLength * 0.51], [bodyWidth * 0.42, 0.22, 0.08], dark);
+      addBox(data, [0, bodyY + 0.02, bodyLength * 0.56], [bodyWidth * 0.34, 0.12, 0.04], rimColor);
+      [-1, 1].forEach((side) => {
+        addBox(data, [side * bodyWidth * 0.58, cabinY - 0.05, cabinOffset + bodyLength * 0.18], [0.22, 0.16, 0.28], body);
+        addBox(data, [side * bodyWidth * 0.51, bodyY + 0.02, -bodyLength * 0.05], [0.06, 0.06, 0.22], rimColor);
+        addBox(data, [side * bodyWidth * 0.25, 0.22, -bodyLength * 0.52], [0.16, 0.16, 0.22], rimColor);
+      });
+      [-wheelX, wheelX].forEach((x) => {
+        [-wheelZ, wheelZ].forEach((z) => {
+          const outer = x > 0 ? 0.18 : -0.18;
+          addBox(data, [x + outer, 0.35 + rideHeight, z], [0.08, actualWheelSize * 0.72, actualWheelSize * 0.72], [0.28, 0.3, 0.34]);
+          addBox(data, [x + outer * 1.2, 0.35 + rideHeight, z], [0.06, actualWheelSize * 0.32, actualWheelSize * 0.32], [0.75, 0.12, 0.08]);
+          for (let spoke = 0; spoke < 4; spoke += 1) {
+            const angle = spoke * Math.PI / 2;
+            addBox(data, [x + outer * 1.25, 0.35 + rideHeight + Math.sin(angle) * actualWheelSize * 0.25, z + Math.cos(angle) * actualWheelSize * 0.25], [0.05, 0.08, actualWheelSize * 0.5], rimColor);
+          }
+        });
+      });
       return data;
     }
 
@@ -441,9 +519,9 @@
         }
       }
       const palettes = {
-        day: { sky: [0.12, 0.2, 0.32], light: [0.4, 0.8, 0.3] },
-        sunset: { sky: [0.25, 0.1, 0.18], light: [0.9, 0.4, 0.2] },
-        night: { sky: [0.01, 0.02, 0.05], light: [0.2, 0.3, 0.5] }
+        day: { sky: [0.12, 0.2, 0.32], light: [0.95, 0.9, 0.78], ambient: [0.32, 0.38, 0.48], reflection: [0.35, 0.55, 0.8], fog: [0.12, 0.18, 0.26] },
+        sunset: { sky: [0.25, 0.1, 0.18], light: [1, 0.48, 0.25], ambient: [0.28, 0.22, 0.32], reflection: [0.65, 0.25, 0.2], fog: [0.18, 0.12, 0.18] },
+        night: { sky: [0.01, 0.02, 0.05], light: [0.25, 0.35, 0.55], ambient: [0.08, 0.12, 0.2], reflection: [0.03, 0.06, 0.12], fog: [0.02, 0.04, 0.08] }
       };
       const palette = palettes[state.timeOfDay] || palettes.day;
       const rainFactor = state.weather === 'rain' ? 0.65 : 1;
@@ -457,8 +535,16 @@
       gl.uniformMatrix4fv(uniforms.projection, false, perspective(fov, canvas.width / canvas.height, 0.1, 350));
       gl.uniformMatrix4fv(uniforms.view, false, lookAt(eye, target, [0, 1, 0]));
       gl.uniform3fv(uniforms.light, palette.light.map((channel) => channel * rainFactor));
+      gl.uniform3fv(uniforms.lightColor, palette.light.map((channel) => channel * rainFactor));
+      gl.uniform3fv(uniforms.ambientColor, palette.ambient);
+      gl.uniform3fv(uniforms.skyColor, palette.reflection);
+      gl.uniform3fv(uniforms.fogColor, palette.fog);
+      gl.uniform3fv(uniforms.cameraPosition, eye);
+      gl.uniform1f(uniforms.wetness, state.weather === 'rain' ? 1 : state.weather === 'fog' ? 0.35 : 0);
+      gl.uniform1f(uniforms.vehicle, 0);
       gl.uniformMatrix4fv(uniforms.model, false, identity);
       drawMesh(worldMesh);
+      gl.uniform1f(uniforms.vehicle, 1);
       gl.uniformMatrix4fv(uniforms.model, false, carModel(carX, 0, carZ, angle));
       drawMesh(carMesh);
     }
