@@ -14,7 +14,7 @@ Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**
 
 ## Graphics
 
-The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, a bounded cached detail-texture path, continuous solar lighting, gradual rain and fog transitions, exposure and tone mapping, detailed procedural vehicle and city geometry, round procedural wheels, road wear, puddles, and animated 3D rain with ground splashes. High quality can render an optional single-sun depth shadow map when the browser supports depth textures; contact shadows remain the fallback, and the software renderer keeps its matching contact-shadow path. Procedural six-face environment reflections and height-based ambient occlusion are also connected to the quality presets. The jet supports takeoff, climb, descent, landing, visible landing gear, and coordinated nose/body turning. Wheels use matched radius and steering geometry, while sustained throttle builds a progressive acceleration boost. The Settings bar includes persisted Low, Medium, and High graphics presets plus a continuous time-of-day slider and optional day/night cycle. This is a focused realism upgrade, not a full photorealistic AAA engine; the new shadow path still needs real-browser visual and performance validation, while SSAO, reflection probes, screen-space reflections, and authored high-resolution texture assets remain future work.
+The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, a bounded cached detail-texture path, continuous solar lighting, gradual rain and fog transitions, exposure and tone mapping, detailed procedural vehicle and city geometry, round procedural wheels, road wear, puddles, and animated 3D rain with ground splashes. High quality can render an optional single-sun depth shadow map when the browser supports depth textures; contact shadows remain the fallback, and the software renderer keeps its matching contact-shadow path. Procedural six-face environment reflections and height-based ambient occlusion are also connected to the quality presets. The jet supports takeoff, smooth pitch and banked turning, independent Q/E strafing, afterburner and air-brake speed control, climb, descent, landing, visible landing gear, and coordinated aircraft attitude. Wheels use matched radius and steering geometry, while sustained throttle builds a progressive acceleration boost. The Settings bar includes persisted Low, Medium, and High graphics presets plus a continuous time-of-day slider and optional day/night cycle. This is a focused realism upgrade, not a full photorealistic AAA engine; the new shadow path still needs real-browser visual and performance validation, while SSAO, reflection probes, screen-space reflections, and authored high-resolution texture assets remain future work.
 
 ## Game modes
 
@@ -46,12 +46,14 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 
 ## Controls
 
-- **W / Up arrow:** throttle; descend while flying the jet
-- **S / Down arrow:** brake; hold at a stop to reverse, release to stop; ascend while flying the jet
-- **A / D or Left / Right arrows:** steer; turn the whole jet and its nose while flying
-- **Space:** handbrake and drift; alternate jet ascent
+- **W / Up arrow:** throttle; pitch down/descend while flying the jet
+- **S / Down arrow:** brake; hold at a stop to reverse, release to stop; pitch up while flying the jet
+- **A / D or Left / Right arrows:** steer; bank and turn the jet while flying
+- **Q / E:** strafe left/right in flight; **E** still interacts with landmarks on the ground
+- **Space:** handbrake and drift; alternate jet climb
+- **Shift / Ctrl:** afterburner / air-brake in flight; upshift / downshift in manual car mode
 - **F:** toggle jet flight and landing gear
-- **G:** fire the jet cannon; **R:** launch a missile (six missiles, reload by landing)
+- **G:** fire the 250-round jet cannon; **R:** launch a missile. Empty weapons reload automatically; landing also reloads them.
 - **C:** switch chase, hood, cinematic, and cockpit cameras
 - **E:** interact with nearby petrol, dealership, parking, or enterable-building landmarks
 - **X:** toggle automatic and manual transmission
@@ -63,7 +65,7 @@ Touch controls appear on touch devices and small screens.
 
 ## Tests
 
-The physics, modes, customization, progression, garage, unlock, open-world city, jet weapons, steering, and 3D rain tests use Node's built-in test runner:
+The physics, modes, customization, progression, garage, unlock, open-world city, jet controls, weapon reloads, steering, and 3D rain tests use Node's built-in test runner:
 
 ```bash
 node --test tests/*.test.js

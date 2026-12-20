@@ -12,6 +12,9 @@
   if (!Geometry || !Materials || !Logic) throw new Error('Weapon dependencies failed to load');
   const M = Materials.MATERIALS;
   const MAX_MISSILES = 6;
+  const GUN_CAPACITY = 250;
+  const GUN_RELOAD_TIME = 2.5;
+  const MISSILE_RELOAD_TIME = 3;
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -22,7 +25,12 @@
     if (!Array.isArray(state.weaponEffects)) state.weaponEffects = [];
     if (!Number.isFinite(state.gunCooldown)) state.gunCooldown = 0;
     if (!Number.isFinite(state.missileCooldown)) state.missileCooldown = 0;
+    if (!Number.isFinite(state.gunAmmo)) state.gunAmmo = GUN_CAPACITY;
+    if (!Number.isFinite(state.gunReloadTimer)) state.gunReloadTimer = 0;
     if (!Number.isFinite(state.missiles)) state.missiles = MAX_MISSILES;
+    if (!Number.isFinite(state.missileReloadTimer)) state.missileReloadTimer = 0;
+    state.gunReloading = Boolean(state.gunReloading);
+    state.missileReloading = Boolean(state.missileReloading);
     if (!Number.isFinite(state.weaponHits)) state.weaponHits = 0;
     if (!Number.isFinite(state.nextProjectileId)) state.nextProjectileId = 1;
     return state;
@@ -45,14 +53,54 @@
     };
   }
 
+  function startGunReload(state) {
+    if (state.gunReloading) return;
+    state.gunReloading = true;
+    state.gunReloadTimer = GUN_RELOAD_TIME;
+    state.message = 'Cannon empty — reloading 250 rounds';
+    state.messageTime = 2;
+  }
+
+  function startMissileReload(state) {
+    if (state.missileReloading) return;
+    state.missileReloading = true;
+    state.missileReloadTimer = MISSILE_RELOAD_TIME;
+    state.message = 'Missiles empty — reloading';
+    state.messageTime = 2;
+  }
+
+  function updateReload(state, type, step) {
+    const gun = type === 'gun';
+    const reloading = gun ? state.gunReloading : state.missileReloading;
+    if (!reloading) return;
+    const timerKey = gun ? 'gunReloadTimer' : 'missileReloadTimer';
+    state[timerKey] = Math.max(0, state[timerKey] - step);
+    if (state[timerKey] > 0) return;
+    if (gun) {
+      state.gunAmmo = GUN_CAPACITY;
+      state.gunReloading = false;
+      state.message = 'Cannon reloaded — 250 rounds';
+    } else {
+      state.missiles = MAX_MISSILES;
+      state.missileReloading = false;
+      state.message = 'Missiles reloaded — 6 ready';
+    }
+    state.messageTime = 2;
+  }
+
   function fire(state, type) {
     if (!state || state.gameOver || Logic.getCar(state.carId).type !== 'jet') return false;
     ensureState(state);
     const cooldown = type === 'gun' ? state.gunCooldown : state.missileCooldown;
     if (cooldown > 0) return false;
+    if (type === 'gun' && state.gunReloading) return false;
+    if (type === 'missile' && state.missileReloading) return false;
+    if (type === 'gun' && state.gunAmmo <= 0) {
+      startGunReload(state);
+      return false;
+    }
     if (type === 'missile' && state.missiles <= 0) {
-      state.message = 'No missiles — land to reload';
-      state.messageTime = 1.5;
+      startMissileReload(state);
       return false;
     }
     const pose = getPose(state);
@@ -79,11 +127,14 @@
     state.projectiles.push(projectile);
     if (type === 'gun') {
       state.gunCooldown = 0.09;
-      state.message = 'Cannon fired';
+      state.gunAmmo -= 1;
+      if (state.gunAmmo <= 0) startGunReload(state);
+      else state.message = `Cannon fired — ${state.gunAmmo} rounds`;
     } else {
       state.missileCooldown = 1.1;
       state.missiles -= 1;
-      state.message = `Missile away — ${state.missiles} remaining`;
+      if (state.missiles <= 0) startMissileReload(state);
+      else state.message = `Missile away — ${state.missiles} remaining`;
     }
     state.messageTime = 1;
     return true;
@@ -119,15 +170,27 @@
     const step = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.05);
     state.gunCooldown = Math.max(0, state.gunCooldown - step);
     state.missileCooldown = Math.max(0, state.missileCooldown - step);
+    if (state.gunAmmo <= 0 && !state.gunReloading) startGunReload(state);
+    if (state.missiles <= 0 && !state.missileReloading) startMissileReload(state);
+    updateReload(state, 'gun', step);
+    updateReload(state, 'missile', step);
     if (input.gun) fireGun(state);
     if (input.missileQueued) {
       fireMissile(state);
       input.missileQueued = false;
     }
     if (state.weaponsWereFlying && !state.flying) {
+      const weaponsNeedReload = state.gunAmmo < GUN_CAPACITY || state.missiles < MAX_MISSILES || state.gunReloading || state.missileReloading;
+      state.gunAmmo = GUN_CAPACITY;
+      state.gunReloading = false;
+      state.gunReloadTimer = 0;
       state.missiles = MAX_MISSILES;
-      state.message = 'Landing complete — missiles reloaded';
-      state.messageTime = 2;
+      state.missileReloading = false;
+      state.missileReloadTimer = 0;
+      if (weaponsNeedReload) {
+        state.message = 'Landing complete — weapons reloaded';
+        state.messageTime = 2;
+      }
     }
     state.weaponsWereFlying = Boolean(state.flying);
     const city = state.city;
@@ -217,5 +280,5 @@
     });
   }
 
-  return { MAX_MISSILES, ensureState, getPose, fireGun, fireMissile, update, addMesh };
+  return { MAX_MISSILES, GUN_CAPACITY, GUN_RELOAD_TIME, MISSILE_RELOAD_TIME, ensureState, getPose, fireGun, fireMissile, update, addMesh };
 });

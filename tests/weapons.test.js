@@ -46,6 +46,35 @@ test('missiles consume ammunition, accelerate, and reload after landing', () => 
   assert.equal(state.missiles, weapons.MAX_MISSILES);
 });
 
+test('the cannon fires exactly 250 rounds and automatically reloads', () => {
+  const state = jetState();
+  for (let shot = 0; shot < weapons.GUN_CAPACITY; shot += 1) {
+    state.gunCooldown = 0;
+    assert.equal(weapons.fireGun(state), true, `shot ${shot + 1}`);
+  }
+  assert.equal(state.gunAmmo, 0);
+  assert.equal(state.gunReloading, true);
+  state.gunCooldown = 0;
+  assert.equal(weapons.fireGun(state), false);
+  for (let frame = 0; frame < 60; frame += 1) weapons.update(state, {}, 0.05);
+  assert.equal(state.gunAmmo, weapons.GUN_CAPACITY);
+  assert.equal(state.gunReloading, false);
+});
+
+test('an empty missile rack reloads automatically without landing', () => {
+  const state = jetState();
+  for (let shot = 0; shot < weapons.MAX_MISSILES; shot += 1) {
+    state.missileCooldown = 0;
+    assert.equal(weapons.fireMissile(state), true);
+  }
+  assert.equal(state.missiles, 0);
+  assert.equal(state.missileReloading, true);
+  for (let frame = 0; frame < 70; frame += 1) weapons.update(state, {}, 0.05);
+  assert.equal(state.missiles, weapons.MAX_MISSILES);
+  assert.equal(state.missileReloading, false);
+  assert.equal(state.flying, true);
+});
+
 test('weapon impacts create visible effects and stun traffic briefly', () => {
   const state = jetState();
   const vehicle = state.city.traffic[0];

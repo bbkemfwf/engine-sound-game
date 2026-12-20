@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Build 26 jet controls and automatic weapon reloads
+
+- Added smooth jet pitch and banked turning, independent Q/E strafing, Shift afterburner, Ctrl air-brake, and visible aircraft attitude in both renderers.
+- Added a 250-round cannon magazine with automatic reload after the final shot.
+- Added automatic missile-rack reloads when all six missiles are exhausted; landing also reloads both weapons.
+- Added ammo/reload HUD readouts, touch controls, and context-sensitive jet input without changing normal car controls.
+- Added jet-control, aircraft-attitude, cannon-capacity, and automatic-reload regression tests.
+
 ## Unreleased — Build 25 reverse, jet weapons, and expanded world
 
 - Hold **S** at a standstill to reverse; releasing it stops backward motion and restores the correct lights and gear display.

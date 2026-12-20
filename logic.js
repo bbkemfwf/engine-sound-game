@@ -237,6 +237,8 @@
       verticalSpeed: 0,
       flightStrafe: 0,
       flightHeading: 0,
+      flightPitch: 0,
+      flightBank: 0,
       throttleBoost: 0,
       landingGear: getCar(carId).type === 'jet',
       flightMode: false,
@@ -274,7 +276,7 @@
     if (getCar(state.carId).type !== 'jet') return false;
     state.flightMode = !state.flightMode;
     if (!state.flightMode && !state.flying) state.landingGear = true;
-    state.message = state.flightMode ? 'Flight mode on — accelerate to take off' : 'Landing sequence — descend to land';
+    state.message = state.flightMode ? 'Flight mode on — accelerate to take off; W/S pitch, A/D bank' : 'Landing sequence — descend to land';
     state.messageTime = 3;
     return true;
   }
@@ -282,36 +284,48 @@
   function updateFlight(state, input, step, car) {
     if (car.type !== 'jet') return;
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const strafe = (input.strafeRight ? 1 : 0) - (input.strafeLeft ? 1 : 0);
     const cityHeading = state.city && Number.isFinite(state.city.heading) ? state.city.heading : null;
     if (!state.flying && cityHeading !== null) state.flightHeading = cityHeading;
     if (state.flightMode && !state.flying && state.speed >= car.maxSpeed * 0.45) {
       state.flying = true;
       state.altitude = Math.max(state.altitude, 0.1);
       if (cityHeading !== null) state.flightHeading = cityHeading;
-      state.message = 'Jet airborne — W down, S up, A/D turn';
+      state.message = 'Jet airborne — W/S pitch, A/D bank, Q/E strafe, Shift boost';
       state.messageTime = 3;
     }
     if (!state.flying) {
       state.altitude = 0;
       state.verticalSpeed = 0;
       state.flightStrafe = 0;
+      state.flightPitch = 0;
+      state.flightBank = 0;
       state.landingGear = true;
       return;
     }
     const heading = Number.isFinite(state.flightHeading) ? state.flightHeading : (cityHeading || 0);
-    state.flightHeading = heading - steer * 0.85 * (car.handling || 1) * step;
+    const speedRatio = clamp(Math.abs(state.speed) / Math.max(car.maxSpeed, 1), 0, 1);
+    const targetBank = -steer * 0.48;
+    state.flightBank += (targetBank - state.flightBank) * Math.min(1, step * 5);
+    const turnRate = state.flightBank * (0.95 + speedRatio * 0.55) * (car.handling || 1);
+    state.flightHeading = heading + turnRate * step;
     const climb = input.brake || input.handbrake ? 1 : input.throttle ? -1 : 0;
-    const targetStrafe = steer * 3;
+    const targetPitch = -climb * 0.24;
+    state.flightPitch += (targetPitch - state.flightPitch) * Math.min(1, step * 5);
+    const targetStrafe = steer * 2 + strafe * 5;
     state.flightStrafe += (targetStrafe - state.flightStrafe) * Math.min(1, step * 4);
-    const targetVerticalSpeed = climb * 10;
+    const verticalResponse = (input.boost ? 1.25 : 1) * (input.airBrake ? 0.55 : 1);
+    const targetVerticalSpeed = climb * 10 * verticalResponse;
     state.verticalSpeed += (targetVerticalSpeed - state.verticalSpeed) * Math.min(1, step * 4);
     if (!state.flightMode) state.verticalSpeed = Math.min(state.verticalSpeed, -6);
-    state.altitude = clamp(state.altitude + state.verticalSpeed * step, 0, 80);
+    state.altitude = clamp(state.altitude + state.verticalSpeed * step, 0, 120);
     state.landingGear = false;
     if (state.altitude <= 0 && state.verticalSpeed <= 0) {
       state.altitude = 0;
       state.verticalSpeed = 0;
       state.flightStrafe = 0;
+      state.flightPitch = 0;
+      state.flightBank = 0;
       state.flying = false;
       state.flightMode = false;
       state.landingGear = true;
@@ -330,9 +344,12 @@
     const drivetrainTraction = drivetrain === 'fwd' ? 0.92 : drivetrain === 'rwd' ? 1 : 1.06;
     const reverseAllowed = car.type !== 'jet' || (!state.flightMode && !state.flying);
     const reverseRequested = Boolean(brake && !throttle && reverseAllowed && state.speed <= 0.2);
+    const jetBoost = car.type === 'jet' && state.flying && input.boost;
+    const jetAirBrake = car.type === 'jet' && state.flying && input.airBrake;
     let acceleration = state.speed < 0 ? 2.5 : -0.25 - state.speed * 0.015;
     if (throttle && !reverseRequested) {
       let drive = driveForce(state, car, drivetrainTraction, speedRatio, fuelFactor);
+      if (jetBoost) drive *= 1.35;
       if (state.tractionControl && Math.abs(state.lateralVelocity) > 2.5 && speedRatio < 0.8) {
         drive *= 0.72;
         state.tractionActive = true;
@@ -352,6 +369,7 @@
       }
     }
     if (handbrake) acceleration -= state.speed * 0.35;
+    if (jetAirBrake) acceleration -= 14;
     let nextSpeed = state.speed + acceleration * step;
     if (state.speed < 0 && !brake) nextSpeed = 0;
     if (!reverseRequested && state.speed >= 0 && nextSpeed < 0 && !brake) nextSpeed = 0;
@@ -393,7 +411,10 @@
     state.indicator = steer;
     state.blinkOn = Math.floor(state.elapsed * 3) % 2 === 0;
     const shifted = previousGear !== undefined && previousGear !== state.gear;
-    state.exhaustPulse = input.throttle ? clamp(0.2 + speedRatio * 0.8 + (shifted ? 0.35 : 0), 0, 1) : Math.max(0, (state.exhaustPulse || 0) - step * 2);
+    const boosting = car.type === 'jet' && state.flying && input.boost;
+    state.exhaustPulse = input.throttle || boosting
+      ? clamp(0.2 + speedRatio * 0.8 + (shifted ? 0.35 : 0) + (boosting ? 0.25 : 0), 0, 1)
+      : Math.max(0, (state.exhaustPulse || 0) - step * 2);
     state.headlights = state.headlights !== false;
   }
 

@@ -59,8 +59,8 @@ Implemented in this branch:
 ## Vehicle gameplay
 
 - Reverse driving with an R gear display and cumulative career distance.
-- Jet takeoff, WASD flight (W down, S up, A/D turn the whole aircraft and nose), landing, and visible landing gear.
-- Jet cannon and missile weapons with projectiles, impact effects, traffic stun, six-missile ammunition, landing reloads, and keyboard/touch controls.
+- Jet takeoff, smooth WASD pitch and banked turning, independent Q/E strafing, Shift afterburner, Ctrl air-brake, landing, visible landing gear, and animated aircraft attitude.
+- Jet cannon and missile weapons with projectiles, impact effects, traffic stun, a 250-round cannon, six-missile racks, automatic empty-weapon reloads, landing reloads, and keyboard/touch controls.
 - Grip-limited, speed-sensitive steering in road and city physics.
 - Retracted landing gear stays attached to the jet, with a separate ground-level shadow during flight.
 - Round procedural tires and rims in both renderers.
