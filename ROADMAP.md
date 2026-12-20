@@ -33,20 +33,20 @@ Implemented in this branch:
 - Persistent driver statistics, 25 discoverable locations, achievements, rotating daily/weekly challenges, repair costs, and photography mode with orbit, zoom, and FOV controls.
 - Standalone Drag Race time attack with personal best tracking.
 - Opening main menu with Play, Garage, Career, and Settings actions.
-- Free Roam City with a 100000 × 100000 metre coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
+- Free Roam City with a 10000000 × 10000000 metre coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
 
 ## Realistic driving and world scaling
 
-- Braking at standstill stops without reverse; handbrake steering produces visible rear-wheel slip.
+- Hold **S** at a standstill to reverse and release it to stop; handbrake steering produces visible rear-wheel slip.
 - Every catalogue vehicle has a distinct 0–100 km/h target and top-speed estimate. Reference and estimated sources are tracked separately.
-- Generated building footprints are filtered against road geometry, and distant AI agents use lightweight LOD to keep the 100 km world streamed and playable.
+- Generated building footprints are filtered against road geometry, and distant AI agents use lightweight LOD to keep the 10,000 km world streamed and playable.
 
 ## Gameplay refinements
 
 - Matched wheel radius, organized rolling geometry, fixed brake calipers, and steering direction aligned with the vehicle.
 - AI traffic uses varied catalogue models and owned-car selections at 1:1 scale; contact stops the player.
 - Sustained throttle builds a progressive acceleration boost in road and city physics.
-- The city, roads, discoveries, landmarks, and activities use a playable 100000 × 100000 metre layout with versioned save-position remapping and streamed population.
+- The city, roads, discoveries, landmarks, and activities use a playable 10000000 × 10000000 metre layout with versioned save-position remapping and streamed population.
 
 ## Vehicle and city expansion
 
@@ -60,6 +60,8 @@ Implemented in this branch:
 
 - Reverse driving with an R gear display and cumulative career distance.
 - Jet takeoff, WASD flight (W down, S up, A/D turn the whole aircraft and nose), landing, and visible landing gear.
+- Jet cannon and missile weapons with projectiles, impact effects, traffic stun, six-missile ammunition, landing reloads, and keyboard/touch controls.
+- Grip-limited, speed-sensitive steering in road and city physics.
 - Retracted landing gear stays attached to the jet, with a separate ground-level shadow during flight.
 - Round procedural tires and rims in both renderers.
 

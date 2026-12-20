@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Build 25 reverse, jet weapons, and expanded world
+
+- Hold **S** at a standstill to reverse; releasing it stops backward motion and restores the correct lights and gear display.
+- Improved steering with speed-sensitive, grip-limited yaw while preserving handbrake drifting.
+- Added jet cannon and missile projectiles, impact effects, traffic stun, ammunition, landing reloads, keyboard controls, touch controls, and HUD status in both renderers.
+- Expanded the coordinate world to 10000000 × 10000000 metres, rescaled landmarks and activities, distributed parked vehicles, and preserved versioned save-position remapping.
+- Added reverse, steering, weapon, impact, reload, and world regression coverage.
+
 ## Unreleased — Build 24 realistic driving and huge world
 
 - Braking at standstill now stops without reverse; handbrake drifting adds visible rear-wheel slip.

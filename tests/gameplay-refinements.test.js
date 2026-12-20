@@ -57,7 +57,7 @@ test('AI traffic uses varied catalogue models at 1:1 scale', () => {
 test('traffic contact stops the player and applies damage once', () => {
   const state = logic.createState('comet', 'free-roam');
   city.createCityState(state, { x: 90000, z: 90000, heading: 0 });
-  const vehicle = state.city.traffic[0];
+  const vehicle = state.city.traffic[1];
   vehicle.x = 90000;
   vehicle.z = 90000;
   vehicle.speed = 0;
@@ -90,16 +90,16 @@ test('jet steering yaws the aircraft and road-mode flight follows its heading', 
   assert.ok(roadState.flightHeading < 0);
 });
 
-test('the 100000 by 100000 world contains all locations and remaps versioned saves', () => {
-  assert.equal(city.CITY_SIZE, 100000);
+test('the 10000000 by 10000000 world contains all locations and remaps versioned saves', () => {
+  assert.equal(city.CITY_SIZE, 10000000);
   for (const point of [...city.CITY_LOCATIONS, ...Landmarks.LANDMARKS, ...Activities.ACTIVITIES]) {
     assert.ok(point.x >= 0 && point.x <= city.CITY_SIZE, point.id);
     assert.ok(point.z >= 0 && point.z <= city.CITY_SIZE, point.id);
   }
   const state = logic.createState('comet', 'free-roam');
   city.createCityState(state, { x: 500, z: 250, heading: 0, worldSize: 1000 });
-  assert.equal(state.city.x, 50000);
-  assert.equal(state.city.z, 25000);
+  assert.equal(state.city.x, 5000000);
+  assert.equal(state.city.z, 2500000);
   const preserved = logic.createState('comet', 'free-roam');
   city.createCityState(preserved, { x: 5000, z: 2500, heading: 0 });
   assert.equal(preserved.city.x, 5000);

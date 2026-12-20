@@ -14,10 +14,11 @@
   const Activities = root.Activities || (typeof require === 'function' ? require('./activities.js') : null);
   const Landmarks = root.Landmarks || (typeof require === 'function' ? require('./landmarks.js') : null);
   const VehicleMesh = root.VehicleMesh || (typeof require === 'function' ? require('./vehicle-mesh.js') : null);
+  const Weapons = root.JetWeapons || (typeof require === 'function' ? require('./weapons.js') : null);
   const Logic = root.EngineLogic || (typeof require === 'function' ? require('./logic.js') : null);
   if (!CareerData) throw new Error('Career data failed to load');
   if (!Rain) throw new Error('Rain data failed to load');
-  if (!Geometry || !Materials || !Config || !Activities || !Landmarks || !VehicleMesh || !Logic) throw new Error('Graphics data failed to load');
+  if (!Geometry || !Materials || !Config || !Activities || !Landmarks || !VehicleMesh || !Weapons || !Logic) throw new Error('Graphics data failed to load');
   const M = Materials.MATERIALS;
   const AI_VEHICLES = Logic.CARS.filter((car) => car.type !== 'jet');
   const emptyData = Geometry.emptyData;
@@ -25,7 +26,7 @@
   const addBox = Geometry.addBox;
   const addTaperedBox = Geometry.addTaperedBox;
 
-  const CITY_SIZE = 100000;
+  const CITY_SIZE = 10000000;
   const BLOCK_SIZE = 100;
   const ROAD_HALF_WIDTH = 6;
   const MAJOR_ROAD_HALF_WIDTH = 9;
@@ -337,7 +338,7 @@
     const vehicles = [];
     for (let index = 0; index < 24; index += 1) {
       const road = (index % 10) * (CITY_SIZE / 10);
-      const along = 5000 + Math.floor(index / 10) * 30000 + (index % 3) * 1000;
+      const along = CITY_SIZE * (0.05 + Math.floor(index / 10) * 0.3 + (index % 3) * 0.01);
       const side = index % 2 === 0 ? 1 : -1;
       vehicles.push({
         id: `parked-${index + 1}`,
@@ -456,6 +457,11 @@
 
   function updateTraffic(city, state, dt) {
     city.traffic.forEach((vehicle) => {
+      if (vehicle.stunned > 0) {
+        vehicle.stunned = Math.max(0, vehicle.stunned - dt);
+        wrapAgent(vehicle, city);
+        return;
+      }
       const district = getDistrictAt(vehicle.x, vehicle.z);
       const density = district.id === 'highway' ? 1 : district.id === 'downtown' || district.id === 'financial' ? 0.8 : 0.6;
       vehicle.active = hash(vehicle.id, Math.floor(city.elapsed / 30), 91) < density;
@@ -615,33 +621,12 @@
     const fogAmount = Number.isFinite(state.fogIntensity) ? state.fogIntensity : state.weather === 'fog' ? 1 : 0;
     const surfaceTarget = state.offRoad ? 0.55 : clamp(1 - rainAmount * 0.22 - fogAmount * 0.1, 0.55, 1);
     state.gripLevel += (surfaceTarget - state.gripLevel) * Math.min(1, step * 3);
-    const drivetrainTraction = drivetrain === 'fwd' ? 0.92 : drivetrain === 'rwd' ? 1 : 1.06;
-    let acceleration = -0.25 - state.speed * 0.015;
-    if (throttle) {
-      let drive = logic.driveForce(state, car, drivetrainTraction, speedRatio, city.fuel > 0 ? 1 : 0.25);
-      if (state.tractionControl && Math.abs(state.lateralVelocity) > 2.5 && speedRatio < 0.8) {
-        drive *= 0.72;
-        state.tractionActive = true;
-      }
-      acceleration += drive;
-    }
-    if (brake) {
-      let brakeForce = state.speed > 0.2 ? car.brake : 3;
-      if (state.abs && state.speed > 0.2 && state.gripLevel < 0.95) {
-        brakeForce *= 0.9;
-        state.absActive = true;
-      }
-      acceleration -= brakeForce;
-    }
-    if (handbrake) acceleration -= state.speed * 0.35;
-    state.speed = clamp(state.speed + acceleration * step, 0, car.maxSpeed);
+    logic.updateSpeed(state, input, step, car, city.fuel > 0 ? 1 : 0.25);
     logic.updateFlight(state, input, step, car);
     const airborne = car.type === 'jet' && state.altitude > 2;
     if (airborne && Number.isFinite(state.flightHeading)) city.heading = state.flightHeading;
     const previousX = city.x;
     const previousZ = city.z;
-    const speedFactor = clamp(Math.abs(state.speed) / 8, 0, 1);
-    const steeringDirection = state.speed < -0.2 ? -1 : 1;
     const targetTransfer = (brake ? 1 : throttle ? -0.6 : 0) * speedRatio;
     state.weightTransfer += (targetTransfer - state.weightTransfer) * Math.min(1, step * 4);
     const drivetrainGrip = drivetrain === 'fwd' ? 0.96 : drivetrain === 'rwd' ? 1 : 1.04;
@@ -650,7 +635,8 @@
     if (drivetrain === 'fwd') steeringGrip *= 1 - throttle * speedRatio * 0.18;
     if (drivetrain === 'rwd') steeringGrip *= 1 + throttle * speedRatio * 0.1;
     if (drivetrain === 'awd') steeringGrip *= 1.03;
-    if (!airborne) city.heading -= steer * steeringDirection * (0.35 + Math.abs(state.speed) * 0.018) * car.handling * steeringGrip * speedFactor * (handbrake ? 1.45 : 1) * step;
+    const yawRate = logic.steeringYawRate(state.speed, steer, car, steeringGrip, Boolean(handbrake));
+    if (!airborne) city.heading -= yawRate * car.handling * step;
     if (!airborne && handbrake && steer && Math.abs(state.speed) > 10) city.heading -= steer * speedRatio * (car.drift || 0.5) * 0.22 * step;
     state.slip = clamp(Math.abs(state.lateralVelocity) / (2 + Math.abs(state.speed) * 0.15), 0, 1);
     city.x += Math.sin(city.heading) * state.speed * step;
@@ -1162,6 +1148,7 @@
         splashCount: Math.floor(quality.rainSplashes * rainAmount)
       });
     }
+    Weapons.addMesh(data, state);
     return data;
   }
 

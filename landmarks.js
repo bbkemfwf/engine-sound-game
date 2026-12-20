@@ -6,7 +6,7 @@
     root.Landmarks = api;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  const WORLD_SCALE = 100;
+  const WORLD_SCALE = 10000;
   const BASE_LANDMARKS = [
     { id: 'petrol-old-town', name: 'Old Town Petrol', type: 'petrol', x: 100, z: 100, radius: 15 },
     { id: 'petrol-downtown', name: 'Downtown Fuel', type: 'petrol', x: 600, z: 200, radius: 15 },
