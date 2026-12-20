@@ -1,0 +1,13 @@
+# Changelog
+
+## Unreleased — blueprint baseline
+
+- Recorded the known-good `main` revision, architecture map, renderer contract, save schema, input paths, game modes, known issues, and sandbox measurements in `BASELINE.md`.
+- Added local rollback tag `blueprint-baseline-df9b64` for `e05f2fe5aa5bbbfa061bc179fa36c504a0ce5f63`.
+- Added architecture contract tests and established the sequential blueprint milestones. No gameplay or rendering behavior was changed in this checkpoint.
+
+## Build 20 — graphics overhaul
+
+- Added shared material, geometry, lighting, vehicle-mesh, and road-mesh modules.
+- Upgraded WebGL and Canvas fallback shading, procedural details, contact shadows, wet surfaces, and 3D rain.
+- Merged through PR #18; baseline revision is `e05f2fe5aa5bbbfa061bc179fa36c504a0ce5f63`.
