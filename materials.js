@@ -31,7 +31,9 @@
     WOOD: 21,
     WATER: 22,
     CLOTH: 23,
-    SKIN: 24
+    SKIN: 24,
+    PAINT_GLOSS: 25,
+    PAINT_PEARL: 26
   });
 
   return { MATERIALS };

@@ -15,6 +15,16 @@
     'hot-hatch': { length: 4, width: 1.85, bodyHeight: 0.68, cabinLength: 1.5, cabinHeight: 0.58, cabinOffset: 0, rideHeight: 0, wheelSize: 0.63, wing: 0.05, style: 'hot-hatch' },
     suv: { length: 4.8, width: 2.1, bodyHeight: 0.85, cabinLength: 2, cabinHeight: 0.65, cabinOffset: -0.1, rideHeight: 0.35, wheelSize: 0.78, wing: 0, style: 'suv' }
   };
+  const BODY_VARIANTS = [
+    { bodyStyle: 'coupe', cabinLength: -0.15, cabinHeight: -0.03, cabinOffset: -0.08 },
+    { bodyStyle: 'sedan', cabinLength: 0.3, cabinHeight: 0.05, cabinOffset: 0.08 },
+    { bodyStyle: 'hatch', length: -0.2, cabinLength: 0.12, cabinOffset: 0.12 },
+    { bodyStyle: 'wagon', length: 0.22, cabinLength: 0.38, cabinOffset: -0.12 },
+    { bodyStyle: 'roadster', cabinLength: -0.25, cabinHeight: -0.16, cabinOffset: -0.12 },
+    { bodyStyle: 'offroad', rideHeight: 0.22, wheelSize: 0.1, bodyHeight: 0.1 },
+    { bodyStyle: 'widebody', width: 0.14, widebody: true },
+    { bodyStyle: 'grand-tourer', length: 0.18, cabinLength: 0.22, cabinHeight: 0.03 }
+  ];
   const SOUND_PROFILES = {
     v12: { frequency: 1.15, filter: 1.1 },
     w16: { frequency: 1.2, filter: 1.2 },
@@ -23,7 +33,10 @@
     v10: { frequency: 1.08, filter: 1.05 },
     v6: { frequency: 0.95, filter: 0.95 },
     inline6: { frequency: 1.02, filter: 1 },
+    inline5: { frequency: 0.98, filter: 1.02 },
     inline4: { frequency: 0.9, filter: 0.9 },
+    boxer4: { frequency: 0.94, filter: 0.96 },
+    boxer6: { frequency: 1.04, filter: 1.04 },
     turbo4: { frequency: 0.95, filter: 1.1 },
     rotary: { frequency: 1.25, filter: 1.15 },
     electric: { frequency: 1.35, filter: 1.2 },
@@ -41,20 +54,29 @@
   function createModel(car, index = 0) {
     const preset = MODEL_PRESETS[car.class] || MODEL_PRESETS.supercar;
     const variation = (hashId(car.id) % 100) / 100;
+    const bodyVariant = BODY_VARIANTS[hashId(car.id) % BODY_VARIANTS.length];
+    const design = hashId(car.id);
     return {
       ...preset,
+      ...bodyVariant,
       variant: index,
-      length: (car.length || preset.length) + (variation - 0.5) * 0.4,
-      width: (car.width || preset.width) + (variation - 0.5) * 0.15,
-      bodyHeight: preset.bodyHeight + (variation - 0.5) * 0.08,
-      cabinLength: preset.cabinLength + (variation - 0.5) * 0.3,
-      cabinHeight: preset.cabinHeight + (variation - 0.5) * 0.06,
-      cabinOffset: preset.cabinOffset + (variation - 0.5) * 0.35 + index * 0.002,
-      wheelSize: preset.wheelSize + (variation - 0.5) * 0.06,
+      length: (car.length || preset.length) + (bodyVariant.length || 0) + (variation - 0.5) * 0.4,
+      width: (car.width || preset.width) + (bodyVariant.width || 0) + (variation - 0.5) * 0.15,
+      bodyHeight: preset.bodyHeight + (bodyVariant.bodyHeight || 0) + (variation - 0.5) * 0.08,
+      cabinLength: preset.cabinLength + (bodyVariant.cabinLength || 0) + (variation - 0.5) * 0.3,
+      cabinHeight: preset.cabinHeight + (bodyVariant.cabinHeight || 0) + (variation - 0.5) * 0.06,
+      cabinOffset: preset.cabinOffset + (bodyVariant.cabinOffset || 0) + (variation - 0.5) * 0.35 + index * 0.002,
+      rideHeight: (preset.rideHeight || 0) + (bodyVariant.rideHeight || 0),
+      wheelSize: preset.wheelSize + (bodyVariant.wheelSize || 0) + (variation - 0.5) * 0.06,
       wing: preset.wing + (variation > 0.65 ? 0.15 : 0),
       roofScoop: variation > 0.72,
-      widebody: variation > 0.58,
-      fins: variation > 0.82
+      widebody: Boolean(bodyVariant.widebody) || variation > 0.58,
+      fins: variation > 0.82,
+      frontDesign: design % 4,
+      rearDesign: Math.floor(design / 4) % 4,
+      grilleStyle: Math.floor(design / 16) % 4,
+      headlightStyle: Math.floor(design / 64) % 4,
+      taillightStyle: Math.floor(design / 256) % 4
     };
   }
 
@@ -162,11 +184,88 @@
     v('audi-rs-q8', 'Audi RS Q8', 'suv', 26000, 150, 23, 1.04, 27, 2200, 1.06, 0.46, 'v8', [0.1, 0.1, 0.12], true)
   ];
 
+  const EXPANSION_VEHICLES = [
+    v('alpine-a110', 'Alpine A110', 'hot-hatch', 18000, 120, 17, 1.15, 23, 1100, 1.15, 0.7, 'turbo4', [0.1, 0.3, 0.8], false),
+    v('alpine-a290', 'Alpine A290', 'hot-hatch', 32000, 105, 16, 1.12, 23, 1500, 1.12, 0.62, 'electric', [0.8, 0.1, 0.1], false),
+    v('audi-tt-rs', 'Audi TT RS', 'hot-hatch', 58000, 155, 22, 1.08, 26, 1500, 1.08, 0.5, 'inline5', [0.1, 0.1, 0.12], true),
+    v('bmw-z4-m40i', 'BMW Z4 M40i', 'supercar', 62000, 155, 23, 1.06, 26, 1600, 1.06, 0.48, 'inline6', [0.8, 0.8, 0.85], false),
+    v('bmw-8-gran-coupe', 'BMW 8 Series Gran Coupe', 'luxury', 110000, 155, 23, 1.04, 26, 1950, 1.06, 0.42, 'v8', [0.1, 0.1, 0.12], false),
+    v('mercedes-sl55', 'Mercedes SL 55 AMG', 'supercar', 120000, 160, 24, 1.05, 27, 1800, 1.05, 0.45, 'v8', [0.8, 0.8, 0.85], false),
+    v('mercedes-c63', 'Mercedes C63 AMG', 'luxury', 75000, 155, 24, 1.04, 27, 1850, 1.05, 0.5, 'v8', [0.1, 0.1, 0.12], true),
+    v('audi-s5', 'Audi S5', 'luxury', 65000, 140, 21, 1.06, 25, 1750, 1.07, 0.44, 'v6', [0.8, 0.8, 0.85], false),
+    v('jaguar-f-type', 'Jaguar F-Type', 'supercar', 75000, 155, 23, 1.05, 26, 1600, 1.05, 0.5, 'v6', [0.7, 0.1, 0.1], true),
+    v('jaguar-xe-sv', 'Jaguar XE SV Project 8', 'luxury', 150000, 165, 26, 1.06, 28, 1700, 1.08, 0.52, 'v8', [0.1, 0.1, 0.12], true),
+    v('lexus-rc-f', 'Lexus RC F', 'supercar', 65000, 145, 21, 1.07, 25, 1800, 1.07, 0.52, 'v8', [0.8, 0.8, 0.85], true),
+    v('lexus-lc500', 'Lexus LC 500', 'luxury', 110000, 150, 22, 1.05, 26, 1850, 1.06, 0.45, 'v8', [0.8, 0.1, 0.1], false),
+    v('toyota-gr86', 'Toyota GR86', 'hot-hatch', 32000, 125, 18, 1.14, 23, 1270, 1.14, 0.72, 'boxer4', [0.8, 0.8, 0.85], false),
+    v('subaru-brz', 'Subaru BRZ', 'hot-hatch', 30000, 125, 18, 1.14, 23, 1270, 1.14, 0.72, 'boxer4', [0.1, 0.3, 0.8], false),
+    v('ford-fiesta-st', 'Ford Fiesta ST', 'hot-hatch', 24000, 125, 18, 1.12, 23, 1200, 1.12, 0.65, 'turbo4', [0.8, 0.1, 0.1], false),
+    v('ford-puma-st', 'Ford Puma ST', 'hot-hatch', 28000, 130, 19, 1.12, 24, 1250, 1.12, 0.62, 'turbo4', [0.1, 0.3, 0.8], false),
+    v('opel-corsa-gsi', 'Opel Corsa GSi', 'hot-hatch', 26000, 120, 17, 1.12, 23, 1150, 1.12, 0.62, 'turbo4', [0.8, 0.8, 0.85], false),
+    v('peugeot-208-gti', 'Peugeot 208 GTi', 'hot-hatch', 27000, 125, 18, 1.13, 23, 1150, 1.13, 0.65, 'turbo4', [0.8, 0.1, 0.1], false),
+    v('renault-clio-rs', 'Renault Clio RS', 'hot-hatch', 29000, 130, 19, 1.12, 24, 1200, 1.12, 0.62, 'turbo4', [0.9, 0.7, 0.1], true),
+    v('seat-leon-cupra', 'Seat Leon Cupra', 'hot-hatch', 38000, 140, 21, 1.1, 24, 1450, 1.1, 0.55, 'v6', [0.1, 0.1, 0.12], true),
+    v('cupra-formentor-vz5', 'Cupra Formentor VZ5', 'hot-hatch', 48000, 150, 22, 1.1, 25, 1550, 1.1, 0.55, 'v6', [0.8, 0.1, 0.1], true),
+    v('skoda-octavia-vrs', 'Skoda Octavia vRS', 'luxury', 42000, 140, 21, 1.06, 25, 1500, 1.07, 0.48, 'v6', [0.1, 0.1, 0.12], false),
+    v('volvo-s60-polestar', 'Volvo S60 Polestar', 'luxury', 62000, 145, 22, 1.06, 26, 1800, 1.07, 0.46, 'v6', [0.1, 0.1, 0.12], false),
+    v('polestar-2', 'Polestar 2', 'luxury', 55000, 135, 22, 1.05, 26, 2100, 1.06, 0.45, 'electric', [0.1, 0.1, 0.12], false),
+    v('tesla-model-3-performance', 'Tesla Model 3 Performance', 'luxury', 60000, 145, 25, 1.08, 28, 1850, 1.08, 0.5, 'electric', [0.8, 0.8, 0.85], false),
+    v('tesla-model-s-plaid', 'Tesla Model S Plaid', 'hypercar', 130000, 180, 29, 1.02, 30, 2100, 1.08, 0.42, 'electric', [0.8, 0.8, 0.85], false),
+    v('porsche-taycan-turbo-s', 'Porsche Taycan Turbo S', 'hypercar', 180000, 175, 28, 1.04, 30, 2300, 1.08, 0.45, 'electric', [0.1, 0.1, 0.12], false),
+    v('porsche-718-cayman-gt4', 'Porsche 718 Cayman GT4', 'supercar', 95000, 145, 21, 1.1, 27, 1400, 1.1, 0.58, 'boxer6', [0.8, 0.8, 0.85], false),
+    v('porsche-911-carrera', 'Porsche 911 Carrera', 'supercar', 120000, 160, 23, 1.08, 27, 1500, 1.08, 0.48, 'boxer6', [0.8, 0.8, 0.85], false),
+    v('porsche-911-dakar', 'Porsche 911 Dakar', 'suv', 220000, 150, 23, 1.08, 28, 1600, 1.1, 0.5, 'boxer6', [0.9, 0.7, 0.1], true),
+    v('mazda-mx5-rf', 'Mazda MX-5 RF', 'hot-hatch', 35000, 110, 15, 1.16, 22, 1050, 1.16, 0.72, 'inline4', [0.8, 0.1, 0.1], false),
+    v('toyota-corolla-gr', 'Toyota Corolla GR', 'hot-hatch', 28000, 130, 19, 1.12, 24, 1300, 1.12, 0.62, 'turbo4', [0.8, 0.1, 0.1], true),
+    v('honda-civic-si', 'Honda Civic Si', 'hot-hatch', 30000, 125, 18, 1.13, 23, 1350, 1.13, 0.62, 'inline4', [0.8, 0.8, 0.85], false),
+    v('acura-integra-type-s', 'Acura Integra Type S', 'hot-hatch', 48000, 140, 21, 1.12, 24, 1400, 1.12, 0.6, 'turbo4', [0.8, 0.8, 0.85], true),
+    v('genesis-g80', 'Genesis G80', 'luxury', 65000, 140, 22, 1.06, 26, 1900, 1.07, 0.45, 'v6', [0.1, 0.1, 0.12], false),
+    v('genesis-gv60', 'Genesis GV60', 'suv', 60000, 140, 23, 1.07, 27, 2100, 1.08, 0.46, 'electric', [0.8, 0.8, 0.85], false),
+    v('kia-stinger-gt', 'Kia Stinger GT', 'luxury', 45000, 150, 23, 1.06, 26, 1700, 1.07, 0.5, 'v6', [0.8, 0.1, 0.1], true),
+    v('hyundai-ioniq-5-n', 'Hyundai Ioniq 5 N', 'suv', 75000, 150, 25, 1.08, 28, 2200, 1.08, 0.5, 'electric', [0.1, 0.3, 0.8], true),
+    v('mini-cooper-s', 'Mini Cooper S', 'hot-hatch', 28000, 115, 16, 1.14, 22, 1200, 1.14, 0.65, 'turbo4', [0.8, 0.1, 0.1], false),
+    v('mini-jcw', 'Mini John Cooper Works', 'hot-hatch', 38000, 125, 18, 1.14, 24, 1250, 1.14, 0.65, 'turbo4', [0.1, 0.1, 0.12], true),
+    v('fiat-500e-abarth', 'Fiat 500e Abarth', 'hot-hatch', 35000, 110, 17, 1.12, 23, 1400, 1.12, 0.62, 'electric', [0.9, 0.7, 0.1], false),
+    v('abarth-695', 'Abarth 695', 'hot-hatch', 32000, 120, 17, 1.14, 23, 1100, 1.14, 0.68, 'turbo4', [0.8, 0.1, 0.1], false),
+    v('alfa-giulia-quadrifoglio', 'Alfa Romeo Giulia Quadrifoglio', 'luxury', 85000, 155, 24, 1.07, 27, 1600, 1.08, 0.52, 'v6', [0.8, 0.1, 0.1], true),
+    v('alfa-stelvio-quadrifoglio', 'Alfa Romeo Stelvio Quadrifoglio', 'suv', 90000, 155, 24, 1.07, 27, 1900, 1.08, 0.5, 'v6', [0.8, 0.1, 0.1], true),
+    v('maserati-grecale-modena', 'Maserati Grecale Modena', 'suv', 85000, 150, 23, 1.06, 27, 1950, 1.07, 0.48, 'v6', [0.8, 0.8, 0.85], false),
+    v('maserati-mc20', 'Maserati MC20', 'hypercar', 230000, 175, 27, 1.04, 29, 1500, 1.06, 0.45, 'v6', [0.8, 0.1, 0.1], true),
+    v('mclaren-artura', 'McLaren Artura', 'hypercar', 240000, 170, 27, 1.05, 29, 1400, 1.07, 0.48, 'v6', [0.9, 0.5, 0.05], true),
+    v('ferrari-296-gtb', 'Ferrari 296 GTB', 'hypercar', 270000, 175, 28, 1.05, 30, 1470, 1.07, 0.48, 'v6', [0.9, 0.7, 0.1], true),
+    v('ferrari-amalfi', 'Ferrari Amalfi', 'supercar', 280000, 175, 28, 1.05, 30, 1500, 1.07, 0.48, 'v8', [0.8, 0.1, 0.1], true),
+    v('lamborghini-temerario', 'Lamborghini Temerario', 'hypercar', 290000, 180, 29, 1.04, 30, 1600, 1.06, 0.45, 'v8', [0.9, 0.7, 0.1], true),
+    v('lamborghini-urus-se', 'Lamborghini Urus SE', 'suv', 230000, 155, 24, 1.05, 28, 2300, 1.07, 0.48, 'v8', [0.8, 0.1, 0.1], true),
+    v('bentley-bentayga-speed', 'Bentley Bentayga Speed', 'suv', 200000, 150, 23, 1.05, 27, 2400, 1.06, 0.42, 'w12', [0.1, 0.1, 0.12], false),
+    v('rolls-cullinan-black-badge', 'Rolls-Royce Cullinan Black Badge', 'suv', 400000, 155, 23, 1.04, 28, 2600, 1.06, 0.4, 'v12', [0.1, 0.1, 0.12], false),
+    v('aston-db12', 'Aston Martin DB12', 'luxury', 220000, 160, 24, 1.06, 28, 1800, 1.07, 0.48, 'v8', [0.1, 0.3, 0.8], true),
+    v('aston-vantage', 'Aston Martin Vantage', 'supercar', 190000, 160, 24, 1.07, 28, 1600, 1.08, 0.5, 'v8', [0.8, 0.8, 0.85], true),
+    v('nissan-z-proto', 'Nissan Z Proto', 'supercar', 55000, 150, 22, 1.08, 26, 1500, 1.09, 0.55, 'v6', [0.8, 0.8, 0.85], true),
+    v('ford-f150-raptor', 'Ford F-150 Raptor', 'suv', 80000, 145, 22, 1.08, 27, 2600, 1.1, 0.5, 'v6', [0.8, 0.1, 0.1], false),
+    v('rivian-r1t', 'Rivian R1T', 'suv', 90000, 150, 25, 1.08, 28, 2800, 1.1, 0.48, 'electric', [0.1, 0.3, 0.8], false),
+    v('mercedes-sprinter', 'Mercedes Sprinter', 'suv', 65000, 120, 17, 1.02, 24, 3200, 1.04, 0.35, 'v6', [0.8, 0.8, 0.85], false),
+    v('ford-transit-custom', 'Ford Transit Custom', 'suv', 55000, 120, 17, 1.02, 24, 2800, 1.04, 0.35, 'v6', [0.8, 0.8, 0.85], false)
+  ];
+
+  function drivetrainFor(car) {
+    if (car.drivetrain) return car.drivetrain;
+    if (car.type === 'jet' || car.class === 'suv' || car.class === 'hypercar') return 'awd';
+    if (car.class === 'muscle' || car.class === 'supercar') return 'rwd';
+    if (car.class === 'hot-hatch' || car.class === 'luxury') return hashId(car.id) % 3 === 0 ? 'awd' : 'fwd';
+    return hashId(car.id) % 3 === 0 ? 'fwd' : hashId(car.id) % 3 === 1 ? 'rwd' : 'awd';
+  }
+
   const VEHICLES = [
     ...BASE_VEHICLES.slice(0, -1),
     ...ADDITIONAL_VEHICLES,
+    ...EXPANSION_VEHICLES,
     BASE_VEHICLES[BASE_VEHICLES.length - 1]
-  ].map((car, index) => ({ ...car, model: createModel(car, index) }));
+  ].map((car, index) => ({
+    ...car,
+    drivetrain: drivetrainFor(car),
+    handlingTrim: 0.9 + (hashId(car.id) % 121) / 1000,
+    model: createModel(car, index)
+  }));
 
   return { VEHICLES, MODEL_PRESETS, SOUND_PROFILES, createModel };
 });

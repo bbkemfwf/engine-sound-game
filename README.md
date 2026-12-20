@@ -24,11 +24,15 @@ The WebGL path now uses specular highlights, view-dependent reflections, procedu
 - **Speed Challenge:** reach 85% of your vehicle's top speed.
 - **Checkpoint Race:** pass five checkpoints before time expires.
 
+## City activities and landmarks
+
+The activity menu includes Street Race, Highway Race, Drift Competition, Police Pursuit, Delivery Mission, Taxi Mission, Driving School, and Collection Challenge. Objectives have real timers, checkpoints, distance/speed/drift tasks, rewards, and one-time completion handling. The city also includes petrol stations with fuel use/refuelling, dealership discounts, parking toggles, enterable building interiors, tunnels, a bridge, a roundabout, highway signage, police patrols, parked cars, and recoverable road incidents. Press **E** or **Interact** near a landmark.
+
 Checkpoints award 100 points and can extend time in timed modes. Rain reduces grip. Sunset, night, rain, and fog change the presentation.
 
 ## Garage and progression
 
-The garage contains 94 vehicles across hypercars, supercars, JDM, muscle, luxury, hot-hatch, and SUV classes, plus the fighter jet. Each entry has a distinct procedural body plan, performance stats, price, and engine sound profile. The data-driven `vehicles.js` architecture supports expansion beyond 100 vehicles. Cosmetic options for paint, finish, rims, body kit, and spoiler are free and visibly change the vehicle. Engine, brake, suspension, and tyre upgrades cost money and improve performance. Regular vehicles can be purchased with race money; the fighter jet costs 1,000 checkpoint points.
+The garage contains 154 vehicles across hypercars, supercars, JDM, muscle, luxury, hot-hatch, and SUV classes, plus the fighter jet. Each entry has a procedural real-world-inspired body plan, performance stats, price, drivetrain, handling trim, and engine sound profile. Body, grille, headlight, taillight, wheel, and number-plate variations are generated from vehicle-specific design data; these are not licensed scan meshes. Cosmetic options for paint, metallic/gloss/pearlescent/matte finishes, rims, tint, livery, interior, body kit, and spoiler are free and visibly change the vehicle. Engine, brake, suspension, tyre, and exhaust upgrades cost money and improve performance or presentation. Regular vehicles can be purchased with race money; dealerships provide a 10% discount, and the fighter jet costs 1,000 checkpoint points.
 
 Races award money and XP. Money, XP, driver level, points, unlocks, and customization are saved in your browser profile. The fighter jet costs 1,000 checkpoint points. **Owner unlock** remains a local cheat that unlocks everything on this device and is not GitHub authentication.
 
@@ -45,7 +49,8 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 - **A / D or Left / Right arrows:** steer; move sideways while flying the jet
 - **Space:** handbrake and drift; alternate jet ascent
 - **F:** toggle jet flight and landing gear
-- **C:** switch chase, hood, and cinematic cameras
+- **C:** switch chase, hood, cinematic, and cockpit cameras
+- **E:** interact with nearby petrol, dealership, parking, or enterable-building landmarks
 - **X:** toggle automatic and manual transmission
 - **Shift / Ctrl:** upshift or downshift in manual mode
 - **M:** mute or unmute
@@ -58,7 +63,7 @@ Touch controls appear on touch devices and small screens.
 The physics, modes, customization, progression, garage, unlock, open-world city, and 3D rain tests use Node's built-in test runner:
 
 ```bash
-node --test tests/logic.test.js tests/city.test.js tests/graphics.test.js tests/jet-rendering.test.js tests/rain.test.js
+node --test tests/*.test.js
 ```
 
 See `ROADMAP.md` for the current architecture and later development phases.

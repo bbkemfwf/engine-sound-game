@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — vehicle and city expansion
+
+- Expanded the catalogue to 154 vehicles with varied body and lighting/grille designs, drivetrains, and handling trims.
+- Added animated wheels, steering, body movement, lights, exhaust, damage, interiors, cockpit camera, and expanded customization.
+- Added fixed-step drivetrain/grip/ABS/traction physics and collision cooldowns.
+- Added eight city activities, police/incidents/parked traffic, fuel, dealership discounts, parking, enterable buildings, tunnels, bridge, roundabout, and highway landmarks.
+
 ## Unreleased — blueprint Phase 1
 
 - Added validated graphics/physics configuration with persisted Low, Medium, and High presets and an optional live debug overlay.

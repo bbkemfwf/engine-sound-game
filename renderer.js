@@ -198,6 +198,20 @@
           base *= 0.88 + grain * 0.12;
           roughness = 0.9;
           reflectivity = 0.04;
+        } else if (matId < 24.5) {
+          base *= 0.9 + grain * 0.1;
+          roughness = 0.65;
+          reflectivity = 0.06;
+        } else if (matId < 25.5) {
+          roughness = 0.1;
+          metallic = 0.9;
+          reflectivity = 0.95;
+        } else if (matId < 26.5) {
+          float pearl = noise(vLocalPosition.xy * 9.0 + vLocalPosition.z * 4.0);
+          base = mix(base, uReflectionColor, pearl * 0.18);
+          roughness = 0.16;
+          metallic = 0.65;
+          reflectivity = 0.85;
         } else {
           base *= 0.9 + grain * 0.1;
           roughness = 0.65;
@@ -436,10 +450,10 @@
       const customization = state.customization || logic.createCustomization();
       const carKey = `${car.id}:${JSON.stringify(customization)}:${state.landingGear ? 1 : 0}`;
       if (renderedCarKey !== carKey) {
-        updateMesh(carMesh, VehicleMesh.build(car, customization, state, logic));
         updateMesh(shadowMesh, buildShadowMesh(car));
         renderedCarKey = carKey;
       }
+      updateMesh(carMesh, VehicleMesh.build(car, customization, state, logic));
       const cityEngine = window.CityEngine;
       const cityCamera = state.city && cityEngine ? cityEngine.getCamera(state, cameraMode, timestamp) : null;
       updateMesh(worldMesh, cityCamera ? cityEngine.buildWorldMesh(state, timestamp / 1000) : RoadMesh.build(state, logic, timestamp / 1000));
@@ -458,6 +472,11 @@
           const orbit = Math.sin(timestamp * 0.0003) * 4;
           eye = [carX + 7 + orbit, 4.2, carZ - 5];
           target = [carX, 0.8, carZ + 2];
+        } else if (cameraMode === 4) {
+          const forwardX = Math.sin(angle);
+          const forwardZ = Math.cos(angle);
+          eye = [carX + forwardX * 0.35, 1.25 + altitude, carZ + forwardZ * 0.35];
+          target = [carX + forwardX * 18, 1.1 + altitude, carZ + forwardZ * 18];
         } else if (cameraMode === 3) {
           const photo = state.photo || {};
           const zoom = photo.zoom || 1;
@@ -491,7 +510,7 @@
       gl.disable(gl.CULL_FACE);
       gl.useProgram(program);
       const quality = updateSurfaceTexture(qualityName);
-      const fov = cityCamera ? cityCamera.fov : cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
+      const fov = cityCamera ? cityCamera.fov : cameraMode === 4 ? Math.PI / 2.5 : cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
       gl.uniformMatrix4fv(uniforms.projection, false, perspective(fov, canvas.width / canvas.height, 0.1, 350));
       gl.uniformMatrix4fv(uniforms.view, false, lookAt(eye, target, [0, 1, 0]));
       gl.uniform3fv(uniforms.light, lighting.direction);

@@ -3,7 +3,9 @@
 ## Current architecture
 
 - `logic.js`: vehicle stats, customization, progression, physics, and game-mode rules.
-- `city.js`: coordinate-based open-world physics, 12 districts, road grid, streamed procedural scenery, pedestrians, traffic, discoveries, and city cameras.
+- `city.js`: coordinate-based open-world physics, 12 districts, road grid, streamed procedural scenery, pedestrians, traffic, police, incidents, landmarks, discoveries, and city cameras.
+- `activities.js`: playable city races, missions, training, pursuit, and collection objectives.
+- `landmarks.js`: petrol, dealership, parking, tunnel, bridge, roundabout, building, and highway landmark data and queries.
 - `materials.js` and `geometry.js`: shared material IDs and mesh primitives for both renderers.
 - `vehicle-mesh.js` and `road-mesh.js`: shared detailed procedural vehicle and environment geometry.
 - `lighting.js`: shared day, sunset, night, rain, fog, exposure, and tone-mapping values.
@@ -19,7 +21,7 @@
 Implemented in this branch:
 
 - Handbrake drifting, drift scoring, speed-sensitive steering, collisions, and damage.
-- A 94-vehicle collection with distinct procedural body plans, classes, prices, performance stats, and sound profiles.
+- A 154-vehicle collection with distinct procedural body plans, design metadata, classes, prices, performance stats, drivetrains, handling trims, and sound profiles.
 - Money-based vehicle purchases and the existing 1,000-point fighter jet unlock.
 - Paint, finish, rim, body-kit, and spoiler customization with visible model changes.
 - Paid engine, brake, suspension, and tyre upgrades with performance effects.
@@ -32,6 +34,14 @@ Implemented in this branch:
 - Standalone Drag Race time attack with personal best tracking.
 - Opening main menu with Play, Garage, Career, and Settings actions.
 - Free Roam City with a 10 km × 10 km coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
+
+## Vehicle and city expansion
+
+- Animated wheel spin and front steering, body roll/pitch, steering wheel, brake/reverse/indicator lights, exhaust pulses, visible damage, and cockpit view.
+- Fixed-step road and city physics with drivetrain-specific traction, blended wet/off-road grip, weight transfer, ABS, traction control, and collision cooldowns.
+- Gloss and pearlescent paint, window tint, liveries, interior options, number plates, and paid exhaust upgrades with audio/visual effects.
+- Eight playable city activities with objective state, timers, rewards, HUD status, world beacons, and minimap markers.
+- Police patrols and pursuit, parked vehicles, recoverable incidents, dynamic traffic density, petrol/refuelling, dealership discounts, parking, enterable interiors, tunnels, bridge, roundabout, and highway signage.
 
 ## Vehicle gameplay
 

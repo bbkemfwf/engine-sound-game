@@ -11,7 +11,8 @@ Severity follows the blueprint: blocker prevents startup/progress, critical caus
 - The main loop and both physics paths clamp delta time to `0.05` seconds but do not use a fixed-step accumulator. After a long frame stall, simulation time is discarded rather than subdivided. Reproduce by calling `logic.updateState` or `city.updateState` with a large delta and comparing elapsed progress.
 - Road-mode collision response can apply speed/damage repeatedly while the vehicle remains beyond the collision threshold because there is no contact cooldown. City building collisions similarly apply damage on each overlapping update. Traffic has a cooldown, but other contact paths do not share one.
 - Renderer lifecycle is incomplete: there is no `dispose` or WebGL context-loss handler, and both renderers reach into `window.CityEngine` for scene data. Repeated context or scene transitions need a lifecycle test before advanced rendering is added.
-- Traffic and pedestrians use simplified road-axis movement and wrapping rather than a complete lane graph. Advanced lane changes, junction reservation, route recovery, and deterministic AI validation are not yet implemented.
+- Traffic and pedestrians use simplified road-axis movement and wrapping rather than a complete lane graph. Following, density, incidents, police pursuit, and recovery are implemented, but full lane changing, junction reservation, pedestrian route planning, and deterministic AI validation remain unfinished.
+- Vehicle designs are data-driven procedural interpretations, not licensed real-world scan meshes or fully authored interiors. Fuel, suspension, and damage use simplified gameplay approximations.
 
 ## Minor / staged limitations
 

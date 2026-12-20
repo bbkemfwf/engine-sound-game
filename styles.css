@@ -244,6 +244,14 @@ canvas {
   color: #fecaca;
 }
 
+.activity-status {
+  padding: 10px 14px;
+  border-top: 1px solid #1e293b;
+  background: #111c31;
+  color: #bae6fd;
+  font-size: 0.85rem;
+}
+
 .controls-bar,
 .garage-bar {
   display: flex;

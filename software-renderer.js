@@ -267,6 +267,19 @@
           roughness = 0.9;
           reflectivity = 0.04;
           break;
+        case M.PAINT_GLOSS:
+          roughness = 0.1;
+          metallic = 0.9;
+          reflectivity = 0.95;
+          break;
+        case M.PAINT_PEARL: {
+          const pearl = noise2(localPosition[0] * 9 + localPosition[2] * 4, localPosition[1] * 9);
+          base = base.map((channel, index) => mix(channel, lighting.reflection[index], pearl * 0.18));
+          roughness = 0.16;
+          metallic = 0.65;
+          reflectivity = 0.85;
+          break;
+        }
         default:
           base = base.map((channel) => channel * (0.9 + grain * 0.1));
           roughness = 0.65;
@@ -373,10 +386,10 @@
       const customization = state.customization || logic.createCustomization();
       const carKey = `${car.id}:${JSON.stringify(customization)}:${state.landingGear ? 1 : 0}`;
       if (cachedCarKey !== carKey) {
-        cachedCarData = VehicleMesh.build(car, customization, state, logic);
         cachedShadowData = buildShadowMesh(car);
         cachedCarKey = carKey;
       }
+      cachedCarData = VehicleMesh.build(car, customization, state, logic);
       const cityEngine = window.CityEngine;
       const cityCamera = state.city && cityEngine ? cityEngine.getCamera(state, cameraMode, timestamp) : null;
       const carX = cityCamera ? cityCamera.carX : (state.mode === 'free-roam' ? 0 : -logic.curveAt(state.progress)) - state.lateral;
@@ -394,6 +407,11 @@
           const orbit = Math.sin(timestamp * 0.0003) * 4;
           eye = [carX + 7 + orbit, 4.2, carZ - 5];
           target = [carX, 0.8, carZ + 2];
+        } else if (cameraMode === 4) {
+          const forwardX = Math.sin(angle);
+          const forwardZ = Math.cos(angle);
+          eye = [carX + forwardX * 0.35, 1.25 + altitude, carZ + forwardZ * 0.35];
+          target = [carX + forwardX * 18, 1.1 + altitude, carZ + forwardZ * 18];
         } else if (cameraMode === 3) {
           const photo = state.photo || {};
           const zoom = photo.zoom || 1;
@@ -419,7 +437,7 @@
         }
       }
       const view = lookAt(eye, target, [0, 1, 0]);
-      const fov = cityCamera ? cityCamera.fov : cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
+      const fov = cityCamera ? cityCamera.fov : cameraMode === 4 ? Math.PI / 2.5 : cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
       const projection = perspective(fov, canvas.width / canvas.height, 0.1, 350);
       const lighting = Lighting.getLighting(state);
       const quality = Config.getQualityPreset(state.quality);
