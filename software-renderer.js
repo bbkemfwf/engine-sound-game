@@ -1,25 +1,34 @@
 (() => {
-  const Rain = typeof require === 'function' ? require('./rain.js') : globalThis.RainEngine;
+  const Geometry = typeof require === 'function' ? require('./geometry.js') : globalThis.Geometry;
+  const Materials = typeof require === 'function' ? require('./materials.js') : globalThis.GameMaterials;
+  const VehicleMesh = typeof require === 'function' ? require('./vehicle-mesh.js') : globalThis.VehicleMesh;
+  const RoadMesh = typeof require === 'function' ? require('./road-mesh.js') : globalThis.RoadMesh;
+  const Lighting = typeof require === 'function' ? require('./lighting.js') : globalThis.GameLighting;
+  if (!Geometry || !Materials || !VehicleMesh || !RoadMesh || !Lighting) throw new Error('Software renderer dependencies failed to load');
+  const M = Materials.MATERIALS;
 
   function create(canvas, logic) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    function normalize(vector) {
-      const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
-      return [vector[0] / length, vector[1] / length, vector[2] / length];
-    }
-
-    function cross(a, b) {
-      return [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0]
-      ];
-    }
+    const normalize = Geometry.normalize;
+    const cross = Geometry.cross;
 
     function dot(a, b) {
       return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function clamp(value, min = 0, max = 1) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function mix(a, b, amount) {
+      return a + (b - a) * amount;
+    }
+
+    function smoothstep(edge0, edge1, value) {
+      const t = clamp((value - edge0) / (edge1 - edge0));
+      return t * t * (3 - 2 * t);
     }
 
     function perspective(fov, aspect, near, far) {
@@ -81,339 +90,242 @@
       ]);
     }
 
-    function emptyData() {
-      return { positions: [], normals: [], colors: [] };
+    function hash2(x, y) {
+      const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+      return value - Math.floor(value);
     }
 
-    function pushVertex(data, point, normal, color) {
-      data.positions.push(point[0], point[1], point[2]);
-      data.normals.push(normal[0], normal[1], normal[2]);
-      data.colors.push(color[0], color[1], color[2]);
-    }
-
-    function addTriangle(data, a, b, c, color) {
-      const normal = normalize(cross(
-        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-        [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
-      ));
-      pushVertex(data, a, normal, color);
-      pushVertex(data, b, normal, color);
-      pushVertex(data, c, normal, color);
-    }
-
-    function addQuad(data, a, b, c, d, color) {
-      addTriangle(data, a, b, c, color);
-      addTriangle(data, a, c, d, color);
-    }
-
-    function addBox(data, center, size, color) {
-      const x = center[0];
-      const y = center[1];
-      const z = center[2];
-      const width = size[0];
-      const height = size[1];
-      const depth = size[2];
-      const x0 = x - width / 2;
-      const x1 = x + width / 2;
-      const y0 = y - height / 2;
-      const y1 = y + height / 2;
-      const z0 = z - depth / 2;
-      const z1 = z + depth / 2;
-      const faces = [
-        [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
-        [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
-        [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
-        [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
-        [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]],
-        [[x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]]
-      ];
-      faces.forEach((face) => addQuad(data, face[0], face[1], face[2], face[3], color));
-    }
-
-    function addCylinder(data, center, radius, length, segments, color) {
-      const x = center[0];
-      const y = center[1];
-      const z = center[2];
-      const x0 = x - length / 2;
-      const x1 = x + length / 2;
-      for (let index = 0; index < segments; index += 1) {
-        const angle0 = (index / segments) * Math.PI * 2;
-        const angle1 = ((index + 1) / segments) * Math.PI * 2;
-        const y0 = y + Math.sin(angle0) * radius;
-        const z0 = z + Math.cos(angle0) * radius;
-        const y1 = y + Math.sin(angle1) * radius;
-        const z1 = z + Math.cos(angle1) * radius;
-        addQuad(data, [x0, y0, z0], [x1, y0, z0], [x1, y1, z1], [x0, y1, z1], color);
-        addTriangle(data, [x0, y, z], [x0, y0, z0], [x0, y1, z1], color);
-        addTriangle(data, [x1, y, z], [x1, y1, z1], [x1, y0, z0], color);
-      }
+    function noise2(x, y) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      let fx = x - ix;
+      let fy = y - iy;
+      fx = fx * fx * (3 - 2 * fx);
+      fy = fy * fy * (3 - 2 * fy);
+      const a = hash2(ix, iy);
+      const b = hash2(ix + 1, iy);
+      const c = hash2(ix, iy + 1);
+      const d = hash2(ix + 1, iy + 1);
+      return mix(mix(a, b, fx), mix(c, d, fx), fy);
     }
 
     function buildShadowMesh(car) {
-      const data = emptyData();
+      const data = Geometry.emptyData();
       const segments = 20;
       const radiusX = car.width * 1.5;
       const radiusZ = car.length * 0.65;
       for (let index = 0; index < segments; index += 1) {
         const angle0 = (index / segments) * Math.PI * 2;
         const angle1 = ((index + 1) / segments) * Math.PI * 2;
-        addTriangle(
+        Geometry.addTriangle(
           data,
           [0, 0.055, 0],
           [Math.cos(angle0) * radiusX, 0.055, Math.sin(angle0) * radiusZ],
           [Math.cos(angle1) * radiusX, 0.055, Math.sin(angle1) * radiusZ],
-          [0.01, 0.015, 0.02]
+          [0.01, 0.015, 0.02],
+          M.SHADOW
         );
       }
       return data;
     }
 
-    function buildWorldMesh(state, time = 0) {
-      const data = emptyData();
-      const progress = state.progress;
-      const city = state.mode === 'free-roam';
-      const groundX = city ? 0 : -logic.curveAt(progress + 80);
-      addQuad(
-        data,
-        [groundX - 250, -0.08, progress - 80],
-        [groundX + 250, -0.08, progress - 80],
-        [groundX + 250, -0.08, progress + 260],
-        [groundX - 250, -0.08, progress + 260],
-        city ? [0.12, 0.12, 0.14] : [0.025, 0.1, 0.06]
-      );
-      const halfRoad = logic.ROAD_HALF_WIDTH;
-      const railHeight = city ? 0.08 : 0.55;
-      const railColor = city ? [0.35, 0.35, 0.38] : [0.32, 0.36, 0.42];
-      for (let distance = progress - 80; distance < progress + 200; distance += 4) {
-        const nextDistance = distance + 4;
-        const x0 = city ? 0 : -logic.curveAt(distance);
-        const x1 = city ? 0 : -logic.curveAt(nextDistance);
-        const shade = Math.floor(distance / 4) % 2 === 0 ? [0.16, 0.18, 0.22] : [0.14, 0.16, 0.2];
-        addQuad(
-          data,
-          [x0 - halfRoad, 0, distance],
-          [x0 + halfRoad, 0, distance],
-          [x1 + halfRoad, 0, nextDistance],
-          [x1 - halfRoad, 0, nextDistance],
-          shade
-        );
-        addQuad(
-          data,
-          [x0 - halfRoad, 0.02, distance],
-          [x0 - halfRoad + 0.18, 0.02, distance],
-          [x1 - halfRoad + 0.18, 0.02, nextDistance],
-          [x1 - halfRoad, 0.02, nextDistance],
-          [0.85, 0.88, 0.92]
-        );
-        addQuad(
-          data,
-          [x0 + halfRoad - 0.18, 0.02, distance],
-          [x0 + halfRoad, 0.02, distance],
-          [x1 + halfRoad, 0.02, nextDistance],
-          [x1 + halfRoad - 0.18, 0.02, nextDistance],
-          [0.85, 0.88, 0.92]
-        );
-        if (!city && Math.floor(distance / 4) % 2 === 0) {
-          addQuad(
-            data,
-            [x0 - 0.08, 0.03, distance],
-            [x0 + 0.08, 0.03, distance],
-            [x1 + 0.08, 0.03, nextDistance],
-            [x1 - 0.08, 0.03, nextDistance],
-            [0.95, 0.75, 0.1]
-          );
+    function shade(baseColor, normal, depth, material, worldPosition, localPosition, lighting, eye, vehicle) {
+      const matId = Math.round(material || 0);
+      if (matId === M.SHADOW) {
+        const size = lighting.shadowSize || [1, 1];
+        const distance = Math.hypot(localPosition[0] / size[0], localPosition[2] / size[1]);
+        const alpha = 0.32 * (1 - smoothstep(0.15, 1, distance));
+        return alpha > 0.01 ? `rgba(3, 6, 10, ${alpha})` : null;
+      }
+      let base = baseColor.slice();
+      let roughness = 0.7;
+      let metallic = 0;
+      let reflectivity = 0.08;
+      let emissive = 0;
+      const texturePosition = vehicle ? [localPosition[0], localPosition[1]] : [worldPosition[0], worldPosition[2]];
+      const grain = noise2(texturePosition[0] * 3.7, texturePosition[1] * 3.7) * 0.65 + noise2(texturePosition[0] * 17.3, texturePosition[1] * 17.3) * 0.35;
+      switch (matId) {
+        case M.PAINT_METALLIC: {
+          const flake = noise2(localPosition[0] * 38 + localPosition[2] * 13.1, localPosition[1] * 38 + localPosition[2] * 7.7);
+          base = base.map((channel) => channel * (0.96 + flake * 0.08));
+          roughness = 0.22;
+          metallic = 0.75;
+          reflectivity = 0.65;
+          break;
         }
-        addQuad(
-          data,
-          [x0 - halfRoad, 0, distance],
-          [x0 - halfRoad, railHeight, distance],
-          [x1 - halfRoad, railHeight, nextDistance],
-          [x1 - halfRoad, 0, nextDistance],
-          railColor
-        );
-        addQuad(
-          data,
-          [x0 + halfRoad, 0, distance],
-          [x0 + halfRoad, railHeight, distance],
-          [x1 + halfRoad, railHeight, nextDistance],
-          [x1 + halfRoad, 0, nextDistance],
-          railColor
-        );
-        const marker = Math.floor(distance / 40);
-        if (marker % 2 === 0) {
-          if (city) {
-            const side = marker % 2 === 0 ? -1 : 1;
-            const buildingX = x0 + side * (halfRoad + 4 + (marker % 3) * 2);
-            const height = 8 + (marker % 5) * 4;
-            addBox(data, [buildingX, height / 2, distance], [6, height, 6], [0.18, 0.2, 0.26]);
-            if (marker % 3 === 0) {
-              const lightX = x0 + side * (halfRoad + 1);
-              addBox(data, [lightX, 2, distance], [0.15, 4, 0.15], [0.5, 0.5, 0.55]);
-              addBox(data, [lightX, 4.2, distance], [0.3, 0.3, 0.3], marker % 2 === 0 ? [0.9, 0.1, 0.1] : [0.1, 0.9, 0.3]);
-            }
-          } else {
-            const zone = ((Math.floor(distance / 1000) % 4) + 4) % 4;
-            const side = marker % 4 === 0 ? -1 : 1;
-            const sceneryX = x0 + side * (halfRoad + 8 + (marker % 5) * 3);
-            const height = zone === 0 ? 10 + (marker % 4) * 4 : zone === 1 ? 4 + (marker % 3) * 2 : zone === 2 ? 8 + (marker % 5) * 3 : 6 + (marker % 4) * 2;
-            const sceneryWidth = zone === 0 ? 6 : zone === 1 ? 2.5 : 4;
-            const sceneryColor = zone === 0 ? [0.18, 0.2, 0.26] : zone === 1 ? [0.08, 0.3, 0.16] : zone === 2 ? [0.32, 0.32, 0.36] : [0.22, 0.22, 0.25];
-            addBox(data, [sceneryX, height / 2, distance], [sceneryWidth, height, sceneryWidth], sceneryColor);
-          }
+        case M.PAINT_MATTE:
+          base = base.map((channel) => channel * (0.94 + grain * 0.1));
+          roughness = 0.88;
+          metallic = 0.05;
+          reflectivity = 0.12;
+          break;
+        case M.GLASS:
+          base = base.map((channel, index) => mix(channel, lighting.reflection[index], 0.18));
+          roughness = 0.08;
+          metallic = 0.1;
+          reflectivity = 0.9;
+          break;
+        case M.RUBBER:
+          base = base.map((channel) => channel * (0.75 + grain * 0.25));
+          roughness = 0.95;
+          reflectivity = 0.02;
+          break;
+        case M.CHROME:
+          roughness = 0.06;
+          metallic = 1;
+          reflectivity = 1;
+          break;
+        case M.ALUMINIUM:
+          roughness = 0.28;
+          metallic = 0.85;
+          reflectivity = 0.75;
+          break;
+        case M.CARBON: {
+          const weave = Math.sin((localPosition[0] + localPosition[2]) * 55) * Math.sin((localPosition[0] - localPosition[2]) * 55);
+          base = base.map((channel) => channel * (0.75 + weave * 0.25));
+          roughness = 0.38;
+          metallic = 0.25;
+          reflectivity = 0.35;
+          break;
         }
+        case M.ASPHALT: {
+          const coarse = noise2(worldPosition[0] * 0.7, worldPosition[2] * 0.7);
+          const fine = noise2(worldPosition[0] * 18, worldPosition[2] * 18);
+          const crack = 1 - smoothstep(0, 0.025, Math.abs(noise2(worldPosition[0] * 1.3, worldPosition[2] * 1.3) - 0.5));
+          base = base.map((channel) => channel * (0.65 + coarse * 0.25 + fine * 0.1));
+          base = base.map((channel) => mix(channel, 0.035, crack * 0.25));
+          roughness = 0.88;
+          reflectivity = 0.14;
+          break;
+        }
+        case M.CONCRETE:
+        case M.SIDEWALK:
+          base = base.map((channel) => channel * (0.82 + grain * 0.18));
+          roughness = 0.85;
+          reflectivity = 0.1;
+          break;
+        case M.BUILDING: {
+          const facade = noise2(worldPosition[1] * 1.7, (worldPosition[0] + worldPosition[2]) * 0.16);
+          base = base.map((channel) => channel * (0.82 + facade * 0.18));
+          roughness = 0.72;
+          reflectivity = 0.12;
+          break;
+        }
+        case M.WINDOW:
+          base = base.map((channel, index) => mix(channel, lighting.reflection[index], 0.25));
+          roughness = 0.12;
+          metallic = 0.35;
+          reflectivity = 0.85;
+          emissive = lighting.night * 0.22;
+          break;
+        case M.VEGETATION:
+          base = base.map((channel) => channel * (0.78 + grain * 0.22));
+          roughness = 0.9;
+          reflectivity = 0.04;
+          break;
+        case M.EMISSIVE:
+          roughness = 0.3;
+          reflectivity = 0.2;
+          emissive = 1.1;
+          break;
+        case M.RAIN_DROP:
+        case M.RAIN_SPLASH:
+          base = base.map((channel, index) => mix(channel, [0.35, 0.55, 0.75][index], 0.25));
+          roughness = 0.15;
+          reflectivity = 0.75;
+          emissive = 0.08;
+          break;
+        case M.ROAD_PAINT:
+          roughness = 0.55;
+          reflectivity = 0.2;
+          break;
+        case M.METAL:
+          roughness = 0.3;
+          metallic = 0.8;
+          reflectivity = 0.7;
+          break;
+        case M.GROUND:
+          base = base.map((channel) => channel * (0.82 + grain * 0.18));
+          roughness = 0.95;
+          reflectivity = 0.06;
+          break;
+        case M.WOOD: {
+          const woodGrain = noise2(worldPosition[0] * 2 + worldPosition[2] * 0.3, worldPosition[1] * 8);
+          base = base.map((channel) => channel * (0.78 + woodGrain * 0.22));
+          roughness = 0.8;
+          reflectivity = 0.08;
+          break;
+        }
+        case M.WATER:
+          roughness = 0.06;
+          metallic = 0.1;
+          reflectivity = 1;
+          break;
+        case M.CLOTH:
+          base = base.map((channel) => channel * (0.88 + grain * 0.12));
+          roughness = 0.9;
+          reflectivity = 0.04;
+          break;
+        default:
+          base = base.map((channel) => channel * (0.9 + grain * 0.1));
+          roughness = 0.65;
+          reflectivity = 0.06;
       }
-      const checkpoint = state.nextCheckpoint;
-      if (checkpoint > progress - 40 && checkpoint < progress + 200) {
-        const x = city ? 0 : -logic.curveAt(checkpoint);
-        const cyan = city ? [0.95, 0.65, 0.1] : [0.05, 0.85, 0.95];
-        addBox(data, [x - halfRoad - 0.35, 1.5, checkpoint], [0.5, 3, 0.5], cyan);
-        addBox(data, [x + halfRoad + 0.35, 1.5, checkpoint], [0.5, 3, 0.5], cyan);
-        addBox(data, [x, 3.1, checkpoint], [halfRoad * 2 + 1.2, 0.35, 0.5], cyan);
+      const wetRoad = matId === M.ASPHALT || matId === M.WATER ? lighting.wetness : 0;
+      base = base.map((channel) => channel * (1 - wetRoad * 0.25));
+      roughness = mix(roughness, 0.12, wetRoad);
+      reflectivity = mix(reflectivity, 0.8, wetRoad);
+      let facingNormal = normal.slice();
+      const viewDirection = normalize(eye.map((channel, index) => channel - worldPosition[index]));
+      if (dot(facingNormal, viewDirection) < 0) facingNormal = facingNormal.map((channel) => -channel);
+      const lightDirection = lighting.direction;
+      const diffuse = Math.max(0, dot(facingNormal, lightDirection));
+      const bounce = Math.max(0, dot(facingNormal, lightDirection.map((channel) => -channel))) * 0.12;
+      const ao = mix(0.55, 1, clamp(facingNormal[1] * 0.5 + 0.5));
+      const ambient = lighting.ambient.map((channel) => channel * (0.45 + 0.55 * facingNormal[1]) * ao);
+      const color = base.map((channel, index) => channel * (ambient[index] + lighting.light[index] * (diffuse * 0.85 + bounce)));
+      const shininess = mix(8, 128, 1 - roughness);
+      const halfDirection = normalize(lightDirection.map((channel, index) => channel + viewDirection[index]));
+      const specular = Math.pow(Math.max(0, dot(facingNormal, halfDirection)), shininess);
+      const specularStrength = mix(0.04, 0.9, metallic) + reflectivity * 0.25;
+      for (let index = 0; index < 3; index += 1) color[index] += lighting.light[index] * specular * specularStrength;
+      const fresnel = Math.pow(1 - Math.max(0, dot(facingNormal, viewDirection)), 3);
+      const incomingDirection = viewDirection.map((channel) => -channel);
+      const incomingDot = dot(incomingDirection, facingNormal);
+      const reflected = incomingDirection.map((channel, index) => channel - 2 * incomingDot * facingNormal[index]);
+      const skyMix = clamp(reflected[1] * 0.5 + 0.5);
+      const reflection = lighting.fog.map((channel, index) => mix(channel, lighting.reflection[index], skyMix));
+      const sunGlint = Math.pow(Math.max(0, dot(reflected, lightDirection)), 64) * metallic;
+      const reflectionAmount = clamp(fresnel * reflectivity, 0, 0.75);
+      for (let index = 0; index < 3; index += 1) {
+        color[index] = mix(color[index], reflection[index] + sunGlint * lighting.light[index], reflectionAmount);
+        color[index] += base[index] * emissive * (0.35 + lighting.night * 0.65);
       }
-      if (state.weather === 'rain') {
-        const rainX = (city ? 0 : -logic.curveAt(progress)) - state.lateral;
-        Rain.addRain(data, { x: rainX, y: state.altitude || 0, z: progress }, time, addBox, addQuad);
+      let fogFactor = clamp((depth - 90) / 260, 0, 0.85);
+      fogFactor = Math.max(fogFactor, lighting.fogAmount * clamp((depth - 25) / 170, 0, 0.8));
+      fogFactor = Math.max(fogFactor, lighting.wetness * clamp((depth - 35) / 180, 0, 0.55));
+      for (let index = 0; index < 3; index += 1) {
+        color[index] = mix(color[index], lighting.fog[index], fogFactor);
+        color[index] = color[index] / (color[index] + 0.85);
+        color[index] = Math.pow(Math.max(0, color[index]), 1 / 2.2);
       }
-      return data;
-    }
-
-    function buildCarMesh(car, customization, state) {
-      const data = emptyData();
-      const width = car.width;
-      const length = car.length;
-      const settings = customization || logic.createCustomization();
-      const body = logic.hexToRgb(settings.paint, car.color).map((channel) => Math.min(1, channel * (settings.finish === 'matte' ? 0.72 : 1.08)));
-      const dark = [0.03, 0.035, 0.05];
-      const glass = [0.04, 0.12, 0.2];
-      const rimColor = settings.rims === 'chrome' ? [0.8, 0.8, 0.85] : settings.rims === 'black' ? [0.05, 0.05, 0.06] : [0.35, 0.35, 0.4];
-      const wheelSize = settings.rims === 'large' ? 0.75 : 0.65;
-      if (car.type === 'jet') {
-        const gearRetracted = Boolean(state && state.landingGear === false);
-        const gearLift = gearRetracted ? 0.38 : 0;
-        addBox(data, [0, 0.8, 0], [0.8, 0.6, length], body);
-        addBox(data, [0, 0.8, length * 0.45], [0.5, 0.4, length * 0.25], body);
-        addBox(data, [0, 0.75, 0], [width * 3, 0.12, length * 0.22], body);
-        addBox(data, [0, 0.9, -length * 0.35], [width * 1.4, 0.12, length * 0.12], body);
-        addBox(data, [0, 1.2, length * 0.12], [0.6, 0.35, length * 0.18], glass);
-        addBox(data, [0, 1.35, -length * 0.35], [0.12, 0.8, length * 0.12], body);
-        addBox(data, [-0.45, 0.65, -length * 0.4], [0.35, 0.35, length * 0.18], dark);
-        addBox(data, [0.45, 0.65, -length * 0.4], [0.35, 0.35, length * 0.18], dark);
-        addBox(data, [-0.45, 0.45 + gearLift, length * 0.25], [0.12, 0.6, 0.12], dark);
-        addBox(data, [0.45, 0.45 + gearLift, length * 0.25], [0.12, 0.6, 0.12], dark);
-        addCylinder(data, [-0.45, 0.18 + gearLift, length * 0.25], 0.18, 0.16, 10, dark);
-        addCylinder(data, [0.45, 0.18 + gearLift, length * 0.25], 0.18, 0.16, 10, dark);
-        addBox(data, [0, 0.45 + gearLift, -length * 0.35], [0.12, 0.6, 0.12], dark);
-        addCylinder(data, [0, 0.18 + gearLift, -length * 0.35], 0.16, 0.14, 10, dark);
-        return data;
-      }
-      const model = car.model || {};
-      const bodyWidth = model.width || width;
-      const bodyLength = model.length || length;
-      const bodyHeight = model.bodyHeight || 0.65;
-      const rideHeight = model.rideHeight || 0;
-      const bodyY = 0.65 + rideHeight;
-      const cabinWidth = model.cabinWidth || bodyWidth * 0.78;
-      const cabinLength = model.cabinLength || bodyLength * 0.42;
-      const cabinHeight = model.cabinHeight || 0.5;
-      const cabinOffset = model.cabinOffset ?? -bodyLength * 0.08;
-      const actualWheelSize = (model.wheelSize || wheelSize) + (settings.rims === 'large' ? 0.1 : 0);
-      addBox(data, [0, 0.04, 0], [bodyWidth * 1.15, 0.05, bodyLength * 1.08], [0.01, 0.015, 0.02]);
-      addBox(data, [0, bodyY, 0], [bodyWidth, bodyHeight, bodyLength], body);
-      const cabinY = bodyY + bodyHeight / 2 + cabinHeight / 2;
-      addBox(data, [0, cabinY, cabinOffset], [cabinWidth, cabinHeight, cabinLength], glass);
-      addBox(data, [0, cabinY + cabinHeight / 2 + 0.06, cabinOffset], [cabinWidth * 1.05, 0.12, cabinLength * 1.05], body);
-      const wheelX = bodyWidth / 2 + 0.08 + (model.widebody ? 0.15 : 0);
-      const wheelZ = bodyLength * 0.32;
-      [
-        [-wheelX, wheelZ],
-        [wheelX, wheelZ],
-        [-wheelX, -wheelZ],
-        [wheelX, -wheelZ]
-      ].forEach(([x, z]) => {
-        addCylinder(data, [x, 0.35 + rideHeight, z], actualWheelSize, 0.32, 12, [0.025, 0.025, 0.03]);
-        addCylinder(data, [x, 0.35 + rideHeight, z], actualWheelSize * 0.58, 0.34, 12, rimColor);
-      });
-      const lightY = bodyY + 0.07;
-      const lightZ = bodyLength / 2 + 0.04;
-      addBox(data, [-bodyWidth * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
-      addBox(data, [bodyWidth * 0.32, lightY, lightZ], [0.42, 0.18, 0.08], [1, 0.95, 0.75]);
-      addBox(data, [-bodyWidth * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
-      addBox(data, [bodyWidth * 0.32, lightY, -lightZ], [0.42, 0.18, 0.08], [0.9, 0.05, 0.05]);
-      if (model.roofScoop) {
-        addBox(data, [0, cabinY + cabinHeight / 2 + 0.18, cabinOffset - bodyLength * 0.1], [bodyWidth * 0.35, 0.18, bodyLength * 0.18], dark);
-      }
-      if (model.widebody) {
-        addBox(data, [-bodyWidth * 0.52, bodyY - 0.1, 0], [0.18, 0.25, bodyLength * 0.75], body);
-        addBox(data, [bodyWidth * 0.52, bodyY - 0.1, 0], [0.18, 0.25, bodyLength * 0.75], body);
-      }
-      if (model.fins) {
-        addBox(data, [-bodyWidth * 0.35, bodyY + bodyHeight / 2 + 0.25, -bodyLength * 0.42], [0.08, 0.5, 0.3], body);
-        addBox(data, [bodyWidth * 0.35, bodyY + bodyHeight / 2 + 0.25, -bodyLength * 0.42], [0.08, 0.5, 0.3], body);
-      }
-      if (car.spoiler || settings.spoiler || (model.wing || 0) > 0.2) {
-        const wingY = bodyY + bodyHeight / 2 + 0.5 + (model.wing || 0);
-        addBox(data, [0, wingY, -bodyLength * 0.42], [bodyWidth * 0.9, 0.12, 0.35], body);
-        addBox(data, [-bodyWidth * 0.35, wingY - 0.2, -bodyLength * 0.42], [0.12, 0.45, 0.12], dark);
-        addBox(data, [bodyWidth * 0.35, wingY - 0.2, -bodyLength * 0.42], [0.12, 0.45, 0.12], dark);
-      }
-      if (settings.bodyKit === 'race') {
-        addBox(data, [0, 0.35 + rideHeight, bodyLength * 0.48], [bodyWidth * 0.95, 0.12, 0.25], dark);
-        addBox(data, [-bodyWidth * 0.48, 0.35 + rideHeight, 0], [0.12, 0.18, bodyLength * 0.7], dark);
-        addBox(data, [bodyWidth * 0.48, 0.35 + rideHeight, 0], [0.12, 0.18, bodyLength * 0.7], dark);
-      }
-      if (settings.bodyKit === 'wide') {
-        addBox(data, [-bodyWidth * 0.52, 0.55 + rideHeight, 0], [0.18, 0.35, bodyLength * 0.75], body);
-        addBox(data, [bodyWidth * 0.52, 0.55 + rideHeight, 0], [0.18, 0.35, bodyLength * 0.75], body);
-      }
-      addBox(data, [0, 0.015, 0], [bodyWidth * 1.35, 0.025, bodyLength * 1.2], [0.005, 0.006, 0.008]);
-      const bumper = [0.08, 0.09, 0.11];
-      addBox(data, [0, bodyY - 0.18, bodyLength * 0.48], [bodyWidth * 0.96, 0.22, 0.18], bumper);
-      addBox(data, [0, bodyY - 0.18, -bodyLength * 0.48], [bodyWidth * 0.96, 0.22, 0.18], bumper);
-      addBox(data, [0, bodyY + 0.02, bodyLength * 0.51], [bodyWidth * 0.42, 0.22, 0.08], dark);
-      addBox(data, [0, bodyY + 0.02, bodyLength * 0.56], [bodyWidth * 0.34, 0.12, 0.04], rimColor);
-      [-1, 1].forEach((side) => {
-        addBox(data, [side * bodyWidth * 0.58, cabinY - 0.05, cabinOffset + bodyLength * 0.18], [0.22, 0.16, 0.28], body);
-        addBox(data, [side * bodyWidth * 0.51, bodyY + 0.02, -bodyLength * 0.05], [0.06, 0.06, 0.22], rimColor);
-        addBox(data, [side * bodyWidth * 0.25, 0.22, -bodyLength * 0.52], [0.16, 0.16, 0.22], rimColor);
-      });
-      [-wheelX, wheelX].forEach((x) => {
-        [-wheelZ, wheelZ].forEach((z) => {
-          const outer = x > 0 ? 0.18 : -0.18;
-          addBox(data, [x + outer, 0.35 + rideHeight, z], [0.08, actualWheelSize * 0.72, actualWheelSize * 0.72], [0.28, 0.3, 0.34]);
-          addBox(data, [x + outer * 1.2, 0.35 + rideHeight, z], [0.06, actualWheelSize * 0.32, actualWheelSize * 0.32], [0.75, 0.12, 0.08]);
-          for (let spoke = 0; spoke < 4; spoke += 1) {
-            const angle = spoke * Math.PI / 2;
-            addBox(data, [x + outer * 1.25, 0.35 + rideHeight + Math.sin(angle) * actualWheelSize * 0.25, z + Math.cos(angle) * actualWheelSize * 0.25], [0.05, 0.08, actualWheelSize * 0.5], rimColor);
-          }
-        });
-      });
-      return data;
-    }
-
-    function shade(color, normal, depth) {
-      const light = normalize([0.4, 0.8, 0.3]);
-      const reflection = normalize([0.4, 0.8, -0.3]);
-      const diffuse = 0.35 + 0.65 * Math.abs(dot(normal, light));
-      const specular = Math.pow(Math.max(0, dot(normal, reflection)), 32) * 0.22;
-      const fog = Math.min(1, Math.max(0, (depth - 70) / 150));
-      const fogColor = [0.03, 0.06, 0.1];
-      const channels = color.map((channel, index) => {
-        const lit = channel * diffuse + specular * (index === 2 ? 1 : 0.8);
-        const mixed = lit + (fogColor[index] - lit) * fog;
-        return Math.round(Math.min(1, Math.max(0, mixed)) * 255);
-      });
+      const channels = color.map((channel) => Math.round(clamp(channel) * 255));
       return `rgb(${channels[0]}, ${channels[1]}, ${channels[2]})`;
     }
 
-    function collectTriangles(data, model, view, projection, triangles) {
+    function collectTriangles(data, model, view, projection, triangles, lighting, eye, vehicle = false) {
       for (let offset = 0; offset < data.positions.length; offset += 9) {
         const points = [];
+        const worldCenter = [0, 0, 0];
+        const localCenter = [0, 0, 0];
         let depth = 0;
         let skipped = false;
         for (let vertex = 0; vertex < 3; vertex += 1) {
           const index = offset + vertex * 3;
           const local = [data.positions[index], data.positions[index + 1], data.positions[index + 2], 1];
+          for (let axis = 0; axis < 3; axis += 1) localCenter[axis] += local[axis] / 3;
           const world = transform(model, local);
+          for (let axis = 0; axis < 3; axis += 1) worldCenter[axis] += world[axis] / 3;
           const viewPoint = transform(view, world);
           if (viewPoint[2] > -0.1) {
             skipped = true;
@@ -434,25 +346,39 @@
         }
         if (skipped) continue;
         const normal = transformNormal(model, [data.normals[offset], data.normals[offset + 1], data.normals[offset + 2]]);
-        const color = shade([data.colors[offset], data.colors[offset + 1], data.colors[offset + 2]], normal, depth);
-        triangles.push({ points, depth, color });
+        const material = data.materials ? data.materials[offset / 3] : 0;
+        const color = shade(
+          [data.colors[offset], data.colors[offset + 1], data.colors[offset + 2]],
+          normal,
+          depth,
+          material,
+          worldCenter,
+          localCenter,
+          lighting,
+          eye,
+          vehicle
+        );
+        if (color) triangles.push({ points, depth, color });
       }
     }
 
     const identity = identityMatrix();
     let cachedCarKey = null;
     let cachedCarData = null;
+    let cachedShadowData = null;
 
     function render(state, input, cameraMode, now) {
+      const timestamp = Number.isFinite(now) ? now : 0;
       const car = logic.getCar(state.carId);
       const customization = state.customization || logic.createCustomization();
       const carKey = `${car.id}:${JSON.stringify(customization)}:${state.landingGear ? 1 : 0}`;
       if (cachedCarKey !== carKey) {
-        cachedCarData = buildCarMesh(car, customization, state);
+        cachedCarData = VehicleMesh.build(car, customization, state, logic);
+        cachedShadowData = buildShadowMesh(car);
         cachedCarKey = carKey;
       }
       const cityEngine = window.CityEngine;
-      const cityCamera = state.city && cityEngine ? cityEngine.getCamera(state, cameraMode, now) : null;
+      const cityCamera = state.city && cityEngine ? cityEngine.getCamera(state, cameraMode, timestamp) : null;
       const carX = cityCamera ? cityCamera.carX : (state.mode === 'free-roam' ? 0 : -logic.curveAt(state.progress)) - state.lateral;
       const carZ = cityCamera ? cityCamera.carZ : state.progress;
       const altitude = state.altitude || 0;
@@ -465,13 +391,13 @@
           eye = [carX, 1.25, carZ + 1.2];
           target = [carX, 1, carZ + 18];
         } else if (cameraMode === 2) {
-          const orbit = Math.sin(now * 0.0003) * 4;
+          const orbit = Math.sin(timestamp * 0.0003) * 4;
           eye = [carX + 7 + orbit, 4.2, carZ - 5];
           target = [carX, 0.8, carZ + 2];
         } else if (cameraMode === 3) {
           const photo = state.photo || {};
           const zoom = photo.zoom || 1;
-          const orbit = (photo.orbit || 0) + now * 0.0002;
+          const orbit = (photo.orbit || 0) + timestamp * 0.0002;
           eye = [carX + Math.sin(orbit) * 8 * zoom, 3.2, carZ + Math.cos(orbit) * 8 * zoom];
           target = [carX, 0.8, carZ];
         } else {
@@ -495,21 +421,17 @@
       const view = lookAt(eye, target, [0, 1, 0]);
       const fov = cityCamera ? cityCamera.fov : cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
       const projection = perspective(fov, canvas.width / canvas.height, 0.1, 350);
+      const lighting = Lighting.getLighting(state);
+      lighting.shadowSize = [car.width * 1.5, car.length * 0.65];
       const triangles = [];
-      collectTriangles(cityCamera ? cityEngine.buildWorldMesh(state, now / 1000) : buildWorldMesh(state, now / 1000), identity, view, projection, triangles);
-      if (car.type === 'jet') {
-        collectTriangles(buildShadowMesh(car), carModel(carX, 0, carZ, angle), view, projection, triangles);
-      }
-      collectTriangles(cachedCarData, carModel(carX, altitude, carZ, angle), view, projection, triangles);
-      const palettes = {
-        day: ['#07121f', '#0f2740'],
-        sunset: ['#2b1220', '#6b2d3a'],
-        night: ['#020617', '#07121f']
-      };
-      const palette = palettes[state.timeOfDay] || palettes.day;
+      collectTriangles(cityCamera ? cityEngine.buildWorldMesh(state, timestamp / 1000) : RoadMesh.build(state, logic, timestamp / 1000), identity, view, projection, triangles, lighting, eye);
+      collectTriangles(cachedShadowData, carModel(carX, 0, carZ, angle), view, projection, triangles, lighting, eye, true);
+      collectTriangles(cachedCarData, carModel(carX, altitude, carZ, angle), view, projection, triangles, lighting, eye, true);
       const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      gradient.addColorStop(0, palette[0]);
-      gradient.addColorStop(1, palette[1]);
+      const sky = lighting.sky.map((channel) => Math.round(clamp(channel) * 255));
+      const fog = lighting.fog.map((channel) => Math.round(clamp(channel) * 255));
+      gradient.addColorStop(0, `rgb(${sky[0]}, ${sky[1]}, ${sky[2]})`);
+      gradient.addColorStop(1, `rgb(${fog[0]}, ${fog[1]}, ${fog[2]})`);
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       triangles.sort((a, b) => b.depth - a.depth);
