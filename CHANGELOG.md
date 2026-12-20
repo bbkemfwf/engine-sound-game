@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Build 27 on-foot city gameplay
+
+- Added F-style vehicle exit/entry with a separate parked car, on-foot WASD movement, sprint stamina, health, and persistent player state.
+- Added weapon inventory, pistol/SMG/rifle purchases, ammunition reserves, reloading, gun stores, supermarkets, and energy packs.
+- Added arcade pedestrian combat with segment-based hit detection, pedestrian dialogue, and non-graphic elimination.
+- Added clickable minimap store markers and distance/direction navigation, plus player/store/navigation meshes in both renderers.
+- Constrained pedestrians to sidewalk segments, including streaming and intersection behavior; added seven on-foot regression tests.
+
 ## Unreleased — Build 26 jet controls and automatic weapon reloads
 
 - Added smooth jet pitch and banked turning, independent Q/E strafing, Shift afterburner, Ctrl air-brake, and visible aircraft attitude in both renderers.

@@ -15,10 +15,11 @@
   const Landmarks = root.Landmarks || (typeof require === 'function' ? require('./landmarks.js') : null);
   const VehicleMesh = root.VehicleMesh || (typeof require === 'function' ? require('./vehicle-mesh.js') : null);
   const Weapons = root.JetWeapons || (typeof require === 'function' ? require('./weapons.js') : null);
+  const OnFoot = root.OnFoot || (typeof require === 'function' ? require('./onfoot.js') : null);
   const Logic = root.EngineLogic || (typeof require === 'function' ? require('./logic.js') : null);
   if (!CareerData) throw new Error('Career data failed to load');
   if (!Rain) throw new Error('Rain data failed to load');
-  if (!Geometry || !Materials || !Config || !Activities || !Landmarks || !VehicleMesh || !Weapons || !Logic) throw new Error('Graphics data failed to load');
+  if (!Geometry || !Materials || !Config || !Activities || !Landmarks || !VehicleMesh || !Weapons || !OnFoot || !Logic) throw new Error('Graphics data failed to load');
   const M = Materials.MATERIALS;
   const AI_VEHICLES = Logic.CARS.filter((car) => car.type !== 'jet');
   const emptyData = Geometry.emptyData;
@@ -110,6 +111,12 @@
 
   function isRoadAt(x, z) {
     return getRoadInfo(x, z).onRoad;
+  }
+
+  function isSidewalkAt(x, z) {
+    const road = getRoadInfo(x, z);
+    if (road.onRoad) return false;
+    return road.verticalDistance <= road.verticalHalf + 3 || road.horizontalDistance <= road.horizontalHalf + 3;
   }
 
   function buildingIntersectsRoad(building) {
@@ -254,6 +261,27 @@
     return false;
   }
 
+  function placePedestrian(agent, road, along) {
+    const half = road % MAJOR_ROAD_INTERVAL === 0 ? MAJOR_ROAD_HALF_WIDTH : ROAD_HALF_WIDTH;
+    const side = road < 20 ? 1 : road > CITY_SIZE - 20 ? -1 : agent.direction || 1;
+    const offset = side * (half + 1 + hash(agent.id, Math.floor(along), 111) * 1.5);
+    const safeAlong = along < 20 || along > CITY_SIZE - 20 ? BLOCK_SIZE / 2 : clamp(along, 5, CITY_SIZE - 5);
+    if (agent.axis === 'z') {
+      agent.x = clamp(road + offset, 5, CITY_SIZE - 5);
+      agent.z = safeAlong;
+    } else {
+      agent.z = clamp(road + offset, 5, CITY_SIZE - 5);
+      agent.x = safeAlong;
+    }
+    agent.road = road;
+  }
+
+  function normalizePedestrian(agent) {
+    const road = clamp(Math.round((agent.axis === 'z' ? agent.x : agent.z) / BLOCK_SIZE) * BLOCK_SIZE, 0, CITY_SIZE);
+    const along = agent.axis === 'z' ? agent.z : agent.x;
+    placePedestrian(agent, road, (Math.floor(along / BLOCK_SIZE) + 0.5) * BLOCK_SIZE);
+  }
+
   function createPedestrians() {
     const pedestrians = [];
     for (let index = 0; index < PEDESTRIAN_COUNT; index += 1) {
@@ -262,7 +290,7 @@
       const road = Math.round((vertical ? district.minX + hash(index, 29, 3) * (district.maxX - district.minX) : district.minZ + hash(index, 29, 3) * (district.maxZ - district.minZ)) / BLOCK_SIZE) * BLOCK_SIZE;
       const along = vertical ? district.minZ + hash(index, 31, 4) * (district.maxZ - district.minZ) : district.minX + hash(index, 31, 4) * (district.maxX - district.minX);
       const side = hash(index, 37, 5) > 0.5 ? 1 : -1;
-      const offset = ROAD_HALF_WIDTH + 3 + hash(index, 41, 6) * 2;
+      const offset = ROAD_HALF_WIDTH + 1 + hash(index, 41, 6) * 1.5;
       pedestrians.push({
         id: index,
         x: vertical ? clamp(road + side * offset, 5, CITY_SIZE - 5) : along,
@@ -388,9 +416,13 @@
       collisionCooldown: 0,
       buildingCollisionCooldown: 0
     };
+    city.pedestrians.forEach((pedestrian) => normalizePedestrian(pedestrian));
     city.pedestrians.forEach((pedestrian) => wrapAgent(pedestrian, city));
     city.traffic.forEach((vehicle) => wrapAgent(vehicle, city));
-    if (baseState) baseState.city = city;
+    if (baseState) {
+      baseState.city = city;
+      OnFoot.ensureState(baseState);
+    }
     return city;
   }
 
@@ -415,6 +447,10 @@
     if (nearbyCount >= nearbyLimit) return;
     const road = clamp(Math.round((agent.axis === 'z' ? city.x : city.z) / BLOCK_SIZE) * BLOCK_SIZE, 0, CITY_SIZE);
     const along = (agent.axis === 'z' ? city.z : city.x) + (hash(agent.id, Math.floor(city.elapsed), 102) - 0.5) * VIEW_DISTANCE * 2;
+    if (!trafficAgent) {
+      placePedestrian(agent, road, (Math.floor(along / BLOCK_SIZE) + 0.5) * BLOCK_SIZE);
+      return;
+    }
     const lane = agent.direction * (ROAD_HALF_WIDTH * 0.45);
     if (agent.axis === 'z') {
       agent.x = clamp(road + lane, 5, CITY_SIZE - 5);
@@ -428,6 +464,7 @@
 
   function updatePedestrians(city, state, dt) {
     city.pedestrians.forEach((pedestrian) => {
+      if (pedestrian.down || pedestrian.active === false) return;
       if (pedestrian.wait > 0) {
         pedestrian.wait = Math.max(0, pedestrian.wait - dt);
         return;
@@ -439,8 +476,15 @@
         pedestrian.wait = 0.8 + hash(pedestrian.id, city.elapsed, 19) * 1.5;
         return;
       }
-      if (pedestrian.axis === 'z') pedestrian.z += pedestrian.direction * pedestrian.speed * dt;
-      else pedestrian.x += pedestrian.direction * pedestrian.speed * dt;
+      const nextX = pedestrian.axis === 'x' ? pedestrian.x + pedestrian.direction * pedestrian.speed * dt : pedestrian.x;
+      const nextZ = pedestrian.axis === 'z' ? pedestrian.z + pedestrian.direction * pedestrian.speed * dt : pedestrian.z;
+      if (!isSidewalkAt(nextX, nextZ)) {
+        pedestrian.direction *= -1;
+        pedestrian.wait = 0.5 + hash(pedestrian.id, city.elapsed, 121) * 0.8;
+        return;
+      }
+      pedestrian.x = nextX;
+      pedestrian.z = nextZ;
       const distanceToPlayer = Math.hypot(pedestrian.x - city.x, pedestrian.z - city.z);
       if (distanceToPlayer < 3 && state.speed > 4 && (state.altitude || 0) < 2) {
         pedestrian.x += (pedestrian.x - city.x) * dt * 4;
@@ -489,7 +533,7 @@
         else vehicle.x += vehicle.direction * vehicle.speed * dt;
       }
       wrapAgent(vehicle, city);
-      if (distanceToPlayer < 3.2 && (state.altitude || 0) < 2) {
+      if (!state.onFoot && distanceToPlayer < 3.2 && (state.altitude || 0) < 2) {
         state.speed = 0;
         state.lateralVelocity = 0;
         if (distanceToPlayer > 0.001) {
@@ -520,7 +564,7 @@
         officer.x = clamp(officer.x + dx / distance * speed * dt, 5, CITY_SIZE - 5);
         officer.z = clamp(officer.z + dz / distance * speed * dt, 5, CITY_SIZE - 5);
       }
-      if (pursuing && distance < 3.2 && city.collisionCooldown <= 0 && (state.altitude || 0) < 2) {
+      if (!state.onFoot && pursuing && distance < 3.2 && city.collisionCooldown <= 0 && (state.altitude || 0) < 2) {
         city.collisionCooldown = 1;
         state.speed *= 0.7;
         state.damage = clamp(state.damage + 3, 0, 100);
@@ -598,6 +642,10 @@
     if (state.gameOver) return state;
     if (!state.city) createCityState(state);
     const city = state.city;
+    if (state.onFoot) {
+      OnFoot.updateState(state, input, dt, logic, { CITY_SIZE, VIEW_DISTANCE, collidesWithBuilding, isRoadAt, isSidewalkAt, updateAmbient });
+      return state;
+    }
     if (city.parked || city.insideLandmark) {
       state.speed = 0;
       return state;
@@ -716,6 +764,16 @@
     return state;
   }
 
+  function updateAmbient(state, dt) {
+    const city = state.city;
+    if (!city) return;
+    city.elapsed += dt;
+    updatePedestrians(city, state, dt);
+    updateTraffic(city, state, dt);
+    updatePolice(city, state, dt);
+    updateIncidents(city, state, dt);
+  }
+
   function updateState(state, input, dt, logic) {
     const maxDelta = Number.isFinite(state.physicsMaxDelta) ? state.physicsMaxDelta : 0.05;
     let remaining = clamp(dt, 0, maxDelta);
@@ -763,7 +821,8 @@
       eye = [city.x - forwardX * 8, 3.4, city.z - forwardZ * 8];
       target = [city.x + forwardX * 10, 1, city.z + forwardZ * 10];
     }
-    return { carX: city.x, carZ: city.z, angle: city.heading, eye, target, fov };
+    const parked = state.onFoot && city.parkedPosition ? city.parkedPosition : null;
+    return { carX: parked ? parked.x : city.x, carZ: parked ? parked.z : city.z, angle: parked ? parked.heading : city.heading, eye, target, fov };
   }
 
   function addRoadMesh(data, city) {
@@ -1099,7 +1158,7 @@
       addBox(data, [activity.x, 4.2, activity.z], [2.5, 0.25, 0.25], color, M.EMISSIVE);
     });
     city.pedestrians.forEach((pedestrian) => {
-      if (Math.hypot(pedestrian.x - city.x, pedestrian.z - city.z) > VIEW_DISTANCE) return;
+      if (pedestrian.down || pedestrian.active === false || Math.hypot(pedestrian.x - city.x, pedestrian.z - city.z) > VIEW_DISTANCE) return;
       const stride = Math.sin(city.elapsed * pedestrian.speed * 5 + pedestrian.phase) * 0.18;
       addBox(data, [pedestrian.x, 0.025, pedestrian.z], [0.65, 0.04, 0.45], [0.02, 0.025, 0.03], M.GROUND);
       addBox(data, [pedestrian.x - 0.14, 0.45 + stride, pedestrian.z], [0.18, 0.9, 0.22], [0.12, 0.14, 0.2], M.CLOTH);
@@ -1149,6 +1208,7 @@
       });
     }
     Weapons.addMesh(data, state);
+    OnFoot.addMesh(data, state);
     return data;
   }
 
@@ -1164,6 +1224,7 @@
     getDistrictAt,
     getRoadInfo,
     isRoadAt,
+    isSidewalkAt,
     getBlockFeatures,
     getNearbyFeatures,
     collidesWithBuilding,
@@ -1173,6 +1234,7 @@
     createIncidents,
     interactWithLandmark,
     updateState,
+    updateAmbient,
     updateTraffic,
     updatePolice,
     updateIncidents,

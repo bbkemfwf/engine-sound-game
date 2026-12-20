@@ -742,3 +742,56 @@ body.menu-open .help {
     display: flex;
   }
 }
+
+.game-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 20;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  padding: 20px;
+  border: 1px solid #475569;
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.96);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+}
+
+.game-panel[hidden] {
+  display: none;
+}
+
+.game-panel h3 {
+  margin: 0 0 14px;
+}
+
+.game-panel button {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #e2e8f0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.game-panel button:hover:not(:disabled) {
+  border-color: #fb923c;
+  background: #334155;
+}
+
+.game-panel button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.game-panel small {
+  display: block;
+  margin-top: 4px;
+  color: #94a3b8;
+}

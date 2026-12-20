@@ -65,6 +65,13 @@ Implemented in this branch:
 - Retracted landing gear stays attached to the jet, with a separate ground-level shadow during flight.
 - Round procedural tires and rims in both renderers.
 
+## On-foot gameplay
+
+- F-style vehicle exit/entry with a separate parked car, on-foot WASD movement, sprint stamina, health, and persistent inventory/position saves.
+- Pistol, SMG, and rifle inventory with magazines, reserve ammunition, reloading, gun stores, supermarkets, and energy packs.
+- Arcade pedestrian combat with segment-based hits, dialogue, and non-graphic elimination; pedestrians stay on sidewalks during movement and streaming.
+- Clickable minimap store markers with distance and cardinal-direction navigation, plus player, store, shot, and destination meshes in both renderers.
+
 ## Graphics foundation
 
 - PBR-inspired WebGL lighting with specular highlights, Fresnel reflections, procedural surface variation, weather-aware fog, and tone mapping.

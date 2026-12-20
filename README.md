@@ -44,6 +44,10 @@ The driver profile tracks distance, driving time, races, wins, drag victories, b
 
 Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view, hide the HUD, and change weather or time of day. Drag Race is also available as a standalone time attack mode.
 
+## On foot, stores, and navigation
+
+Press **F** to exit a regular car and walk with **WASD**; press **F** near the parked car to enter it again. **Shift** sprints and consumes stamina, which regenerates while walking. **E** talks to nearby pedestrians or opens a nearby store, **Space/G** fires the equipped weapon, **R** reloads, and **I** opens the inventory. Gun stores sell pistols, SMGs, rifles, and ammunition; supermarkets sell ammunition and energy packs that restore stamina and health. The minimap shows stores and lets you click a store or map point to receive distance and cardinal-direction guidance. Pedestrians patrol sidewalks rather than road lanes and can be talked to; combat is arcade hit detection without gore.
+
 ## Controls
 
 - **W / Up arrow:** throttle; pitch down/descend while flying the jet
@@ -52,12 +56,13 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 - **Q / E:** strafe left/right in flight; **E** still interacts with landmarks on the ground
 - **Space:** handbrake and drift; alternate jet climb
 - **Shift / Ctrl:** afterburner / air-brake in flight; upshift / downshift in manual car mode
-- **F:** toggle jet flight and landing gear
-- **G:** fire the 250-round jet cannon; **R:** launch a missile. Empty weapons reload automatically; landing also reloads them.
+- **F:** enter/exit a regular car; toggle jet flight and landing gear while driving the jet
+- **On foot:** **WASD** move, **Shift** sprint, **E** talk/store, **Space/G** fire, **R** reload, **I** inventory
+- **Minimap:** click a store icon or map point to set directions
+- **G / R in the jet:** fire the 250-round cannon or launch a missile; empty weapons reload automatically
 - **C:** switch chase, hood, cinematic, and cockpit cameras
-- **E:** interact with nearby petrol, dealership, parking, or enterable-building landmarks
+- **E while driving:** interact with nearby petrol, dealership, parking, or enterable-building landmarks
 - **X:** toggle automatic and manual transmission
-- **Shift / Ctrl:** upshift or downshift in manual mode
 - **M:** mute or unmute
 - **Enter:** start or restart
 
@@ -65,7 +70,7 @@ Touch controls appear on touch devices and small screens.
 
 ## Tests
 
-The physics, modes, customization, progression, garage, unlock, open-world city, jet controls, weapon reloads, steering, and 3D rain tests use Node's built-in test runner:
+The physics, modes, customization, progression, garage, unlock, open-world city, on-foot gameplay, stores, combat, navigation, jet controls, weapon reloads, steering, and 3D rain tests use Node's built-in test runner:
 
 ```bash
 node --test tests/*.test.js
