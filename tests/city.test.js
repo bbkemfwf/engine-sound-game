@@ -4,11 +4,11 @@ const logic = require('../logic.js');
 const city = require('../city.js');
 
 test('the open world contains twelve connected districts', () => {
-  assert.equal(city.CITY_SIZE, 10000);
+  assert.equal(city.CITY_SIZE, 1000);
   assert.equal(city.DISTRICTS.length, 12);
   assert.equal(new Set(city.DISTRICTS.map((district) => district.id)).size, 12);
-  assert.equal(city.getDistrictAt(500, 500).id, 'old-town');
-  assert.equal(city.getDistrictAt(5000, 5000).id, 'park');
+  assert.equal(city.getDistrictAt(100, 100).id, 'old-town');
+  assert.equal(city.getDistrictAt(600, 400).id, 'park');
 });
 
 test('the road grid connects intersections and city blocks', () => {
@@ -31,11 +31,11 @@ test('procedural buildings are deterministic and clear of road centers', () => {
 test('city driving uses world coordinates and keeps agents in bounds', () => {
   const state = logic.createState('comet', 'free-roam');
   city.createCityState(state);
-  for (let frame = 0; frame < 120; frame += 1) {
-    city.updateState(state, { throttle: true, right: frame > 60 }, 1 / 60, logic);
+  for (let frame = 0; frame < 60; frame += 1) {
+    city.updateState(state, { throttle: true, right: frame > 30 }, 1 / 60, logic);
   }
   assert.ok(state.speed > 0);
-  assert.ok(state.city.z > 500 || Math.abs(state.city.x - 500) > 1);
+  assert.ok(state.city.z > 100 || Math.abs(state.city.x - 100) > 1);
   assert.ok(state.city.x >= 0 && state.city.x <= city.CITY_SIZE);
   assert.ok(state.city.z >= 0 && state.city.z <= city.CITY_SIZE);
   assert.equal(state.city.pedestrians.length, 140);
@@ -72,7 +72,7 @@ test('reverse driving moves backward in the city without losing distance', () =>
   assert.equal(state.gear, -1);
 });
 
-test('jet WASD controls ascend, descend, and move sideways', () => {
+test('jet WASD controls ascend, descend, turn, and drift', () => {
   const state = logic.createState('fighter-jet', 'free-roam');
   city.createCityState(state);
   state.speed = 100;
@@ -80,12 +80,15 @@ test('jet WASD controls ascend, descend, and move sideways', () => {
   state.flying = true;
   state.altitude = 10;
   const initialX = state.city.x;
+  const initialHeading = state.city.heading;
   for (let frame = 0; frame < 30; frame += 1) {
     city.updateState(state, { right: true, brake: true }, 1 / 60, logic);
   }
   assert.ok(state.flightStrafe > 0);
   assert.ok(state.verticalSpeed > 0);
   assert.ok(state.city.x < initialX);
+  assert.ok(state.city.heading < initialHeading);
+  assert.equal(state.flightHeading, state.city.heading);
   for (let frame = 0; frame < 30; frame += 1) {
     city.updateState(state, { throttle: true }, 1 / 60, logic);
   }
@@ -125,10 +128,10 @@ test('rain adds puddles and animated 3D rain particles', () => {
 
 test('city cameras follow the vehicle in world space', () => {
   const state = logic.createState('comet', 'free-roam');
-  city.createCityState(state, { x: 1500, z: 2500, heading: 1.2 });
+  city.createCityState(state, { x: 150, z: 250, heading: 1.2 });
   const camera = city.getCamera(state, 0, 0);
-  assert.equal(camera.carX, 1500);
-  assert.equal(camera.carZ, 2500);
+  assert.equal(camera.carX, 150);
+  assert.equal(camera.carZ, 250);
   assert.equal(camera.angle, 1.2);
   camera.eye.forEach((value) => assert.ok(Number.isFinite(value)));
   camera.target.forEach((value) => assert.ok(Number.isFinite(value)));

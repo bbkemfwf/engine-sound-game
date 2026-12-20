@@ -10,11 +10,11 @@ Open `index.html` in a modern browser, or serve the folder locally:
 python3 -m http.server 8000
 ```
 
-Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City now uses a coordinate-based 10 km × 10 km world with 12 connected districts, a connected road grid, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, and coordinate-based discoveries. Audio starts after a user interaction, as required by browser autoplay rules.
+Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City now uses a coordinate-based 1000 × 1000 metre world with 12 connected districts, a connected road grid, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, and coordinate-based discoveries. Audio starts after a user interaction, as required by browser autoplay rules.
 
 ## Graphics
 
-The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, a bounded cached detail-texture path, continuous solar lighting, gradual rain and fog transitions, exposure and tone mapping, detailed procedural vehicle and city geometry, round procedural wheels, road wear, puddles, and animated 3D rain with ground splashes. High quality can render an optional single-sun depth shadow map when the browser supports depth textures; contact shadows remain the fallback, and the software renderer keeps its matching contact-shadow path. Procedural six-face environment reflections and height-based ambient occlusion are also connected to the quality presets. The jet supports takeoff, climb, descent, landing, and visible landing gear. The Settings bar includes persisted Low, Medium, and High graphics presets plus a continuous time-of-day slider and optional day/night cycle. This is a focused realism upgrade, not a full photorealistic AAA engine; the new shadow path still needs real-browser visual and performance validation, while SSAO, reflection probes, screen-space reflections, and authored high-resolution texture assets remain future work.
+The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, a bounded cached detail-texture path, continuous solar lighting, gradual rain and fog transitions, exposure and tone mapping, detailed procedural vehicle and city geometry, round procedural wheels, road wear, puddles, and animated 3D rain with ground splashes. High quality can render an optional single-sun depth shadow map when the browser supports depth textures; contact shadows remain the fallback, and the software renderer keeps its matching contact-shadow path. Procedural six-face environment reflections and height-based ambient occlusion are also connected to the quality presets. The jet supports takeoff, climb, descent, landing, visible landing gear, and coordinated nose/body turning. Wheels use matched radius and steering geometry, while sustained throttle builds a progressive acceleration boost. The Settings bar includes persisted Low, Medium, and High graphics presets plus a continuous time-of-day slider and optional day/night cycle. This is a focused realism upgrade, not a full photorealistic AAA engine; the new shadow path still needs real-browser visual and performance validation, while SSAO, reflection probes, screen-space reflections, and authored high-resolution texture assets remain future work.
 
 ## Game modes
 
@@ -26,7 +26,7 @@ The WebGL path now uses specular highlights, view-dependent reflections, procedu
 
 ## City activities and landmarks
 
-The activity menu includes Street Race, Highway Race, Drift Competition, Police Pursuit, Delivery Mission, Taxi Mission, Driving School, and Collection Challenge. Objectives have real timers, checkpoints, distance/speed/drift tasks, rewards, and one-time completion handling. The city also includes petrol stations with fuel use/refuelling, dealership discounts, parking toggles, enterable building interiors, tunnels, a bridge, a roundabout, highway signage, police patrols, parked cars, and recoverable road incidents. Press **E** or **Interact** near a landmark.
+The activity menu includes Street Race, Highway Race, Drift Competition, Police Pursuit, Delivery Mission, Taxi Mission, Driving School, and Collection Challenge. Objectives have real timers, checkpoints, distance/speed/drift tasks, rewards, and one-time completion handling. The city also includes petrol stations with fuel use/refuelling, dealership discounts, parking toggles, enterable building interiors, tunnels, a bridge, a roundabout, highway signage, police patrols, parked cars, and recoverable road incidents. AI traffic uses varied catalogue vehicle models at 1:1 scale, including cars from your garage, and traffic contact stops the player. Press **E** or **Interact** near a landmark.
 
 Checkpoints award 100 points and can extend time in timed modes. Rain reduces grip. Sunset, night, rain, and fog change the presentation.
 
@@ -46,7 +46,7 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 
 - **W / Up arrow:** throttle; descend while flying the jet
 - **S / Down arrow:** brake; hold at standstill to reverse, or ascend while flying the jet
-- **A / D or Left / Right arrows:** steer; move sideways while flying the jet
+- **A / D or Left / Right arrows:** steer; turn the whole jet and its nose while flying
 - **Space:** handbrake and drift; alternate jet ascent
 - **F:** toggle jet flight and landing gear
 - **C:** switch chase, hood, cinematic, and cockpit cameras

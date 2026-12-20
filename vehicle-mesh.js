@@ -69,18 +69,22 @@
     const pitch = Number.isFinite(state.bodyPitch) ? state.bodyPitch : 0;
     const wheelVertices = new Set();
     ranges.wheelRanges.forEach((range) => {
-      for (let index = range.start; index < range.end; index += 1) wheelVertices.add(index);
+      const rollStart = Number.isInteger(range.rollStart) ? range.rollStart : range.start;
+      const rollEnd = Number.isInteger(range.rollEnd) ? range.rollEnd : range.end;
       const center = range.center;
       for (let index = range.start; index < range.end; index += 1) {
+        wheelVertices.add(index);
         const offset = index * 3;
         let point = [data.positions[offset], data.positions[offset + 1], data.positions[offset + 2]];
         let normal = [data.normals[offset], data.normals[offset + 1], data.normals[offset + 2]];
+        if (index >= rollStart && index < rollEnd) {
+          point = around(rotateX(relative(point, center), rotation), center);
+          normal = rotateX(normal, rotation);
+        }
         if (range.front && steering) {
           point = around(rotateY(relative(point, center), steering), center);
           normal = rotateY(normal, steering);
         }
-        point = around(rotateX(relative(point, center), rotation), center);
-        normal = rotateX(normal, rotation);
         data.positions[offset] = point[0];
         data.positions[offset + 1] = point[1];
         data.positions[offset + 2] = point[2];
@@ -243,20 +247,23 @@
 
     const wheelX = bodyWidth / 2 + 0.08 + (model.widebody ? 0.15 : 0);
     const wheelZ = bodyLength * 0.32;
+    const wheelRadius = actualWheelSize * 0.5;
     [[-wheelX, wheelZ], [wheelX, wheelZ], [-wheelX, -wheelZ], [wheelX, -wheelZ]].forEach(([x, z]) => {
       const side = x > 0 ? 1 : -1;
       const outerX = x + side * 0.18;
       const wheelStart = data.positions.length / 3;
-      const center = [x, 0.35 + rideHeight, z];
-      addCylinder(data, center, actualWheelSize, 0.32, 18, [0.018, 0.02, 0.025], M.RUBBER);
-      addCylinder(data, center, actualWheelSize * 0.58, 0.34, 18, rimColor, rimMaterial);
-      addCylinder(data, [outerX, center[1], z], actualWheelSize * 0.38, 0.36, 14, [0.42, 0.44, 0.48], M.ALUMINIUM);
-      addBox(data, [outerX + side * 0.03, center[1] + actualWheelSize * 0.25, z], [0.08, 0.18, 0.28], [0.75, 0.12, 0.08], M.METAL);
+      const center = [x, wheelRadius + 0.03 + rideHeight, z];
+      const rollStart = data.positions.length / 3;
+      addCylinder(data, center, wheelRadius, 0.32, 18, [0.018, 0.02, 0.025], M.RUBBER);
+      addCylinder(data, center, wheelRadius * 0.62, 0.34, 18, rimColor, rimMaterial);
+      addCylinder(data, [outerX, center[1], z], wheelRadius * 0.42, 0.36, 14, [0.42, 0.44, 0.48], M.ALUMINIUM);
       for (let spoke = 0; spoke < 6; spoke += 1) {
         const angle = spoke * Math.PI / 3;
-        addBox(data, [outerX + side * 0.04, center[1] + Math.sin(angle) * actualWheelSize * 0.25, z + Math.cos(angle) * actualWheelSize * 0.25], [0.05, 0.08, actualWheelSize * 0.5], rimColor, rimMaterial);
+        addBox(data, [outerX + side * 0.04, center[1] + Math.sin(angle) * wheelRadius * 0.55, z + Math.cos(angle) * wheelRadius * 0.55], [0.05, 0.08, wheelRadius * 0.9], rimColor, rimMaterial);
       }
-      wheelRanges.push({ start: wheelStart, end: data.positions.length / 3, center, front: z > 0 });
+      const rollEnd = data.positions.length / 3;
+      addBox(data, [outerX + side * 0.03, center[1] + wheelRadius * 0.45, z], [0.08, wheelRadius * 0.28, wheelRadius * 0.42], [0.75, 0.12, 0.08], M.METAL);
+      wheelRanges.push({ start: wheelStart, end: data.positions.length / 3, rollStart, rollEnd, center, front: z > 0 });
     });
 
     const lightY = bodyY + 0.07;
