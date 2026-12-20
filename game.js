@@ -22,6 +22,7 @@
   const canvas = document.getElementById('game');
   const ui = {
     gameShell: document.getElementById('game-shell'),
+    hud: document.querySelector('.hud'),
     overlay: document.getElementById('overlay'),
     overlayTitle: document.getElementById('overlay-title'),
     overlaySubtitle: document.getElementById('overlay-subtitle'),
@@ -215,6 +216,7 @@
         dailyBaselines: { ...base.dailyBaselines, ...(saved.dailyBaselines || {}) },
         weeklyBaselines: { ...base.weeklyBaselines, ...(saved.weeklyBaselines || {}) },
         player: saved.player && typeof saved.player === 'object' ? saved.player : null,
+        navigation: saved.navigation && typeof saved.navigation === 'object' ? saved.navigation : null,
         customization: { ...base.customization, ...(saved.customization || {}) }
       };
     } catch (error) {
@@ -231,6 +233,11 @@
     if (mode === 'free-roam' && window.CityEngine) {
       window.CityEngine.createCityState(nextState, profile.cityPosition);
       if (window.OnFoot && profile.player) window.OnFoot.restore(nextState, profile.player);
+      if (window.OnFoot && profile.navigation) {
+        const savedNavigation = profile.navigation;
+        const navigation = window.OnFoot.setNavigation(nextState, savedNavigation.x, savedNavigation.z, savedNavigation.label);
+        navigation.storeId = savedNavigation.storeId || null;
+      }
     }
     return nextState;
   }
@@ -240,6 +247,7 @@
       if (state && state.city) {
         const parked = state.onFoot && state.city.parkedPosition ? state.city.parkedPosition : state.city;
         profile.cityPosition = { x: parked.x, z: parked.z, heading: parked.heading, worldSize: window.CityEngine.CITY_SIZE };
+        profile.navigation = state.navigation ? { ...state.navigation } : null;
         if (state.player && window.OnFoot) {
           profile.player = { ...state.player, onFoot: state.onFoot };
           if (!state.onFoot) {
@@ -607,7 +615,9 @@
     ui.storeItems.innerHTML = '';
     window.OnFoot.getStoreItems(activeStore.type).forEach((item) => {
       const button = document.createElement('button');
-      const owned = item.kind === 'weapon' && state.player.inventory.owned.includes(item.id);
+      const owned = (item.kind === 'weapon' && state.player.inventory.owned.includes(item.id))
+        || (item.kind === 'upgrade' && state.player.inventory.upgrades[item.id])
+        || (item.kind === 'collectible' && state.player.inventory.collectibles[item.id]);
       button.textContent = `${owned ? 'Owned' : `Buy ${item.name}`} — $${item.price}`;
       button.disabled = owned;
       const description = document.createElement('small');
@@ -642,7 +652,7 @@
     window.OnFoot.ensureState(state);
     ui.inventoryItems.innerHTML = '';
     const summary = document.createElement('p');
-    summary.textContent = `Stamina ${Math.round(state.player.stamina)}% · Health ${Math.round(state.player.health)}% · Kills ${state.player.kills}`;
+    summary.textContent = `Stamina ${Math.round(state.player.stamina)}/${state.player.maxStamina} · Health ${Math.round(state.player.health)}/${state.player.maxHealth} · Reputation ${profile.reputation || 0} · Kills ${state.player.kills}`;
     ui.inventoryItems.appendChild(summary);
     state.player.inventory.owned.forEach((id) => {
       const weapon = window.OnFoot.getWeapon(id);
@@ -662,6 +672,35 @@
       });
       ui.inventoryItems.appendChild(button);
     });
+    Object.entries(state.player.inventory.items).forEach(([id, count]) => {
+      const item = window.OnFoot.getItem(id);
+      if (!item || !count) return;
+      const button = document.createElement('button');
+      button.textContent = `Use ${item.name} (${count})`;
+      const description = document.createElement('small');
+      description.textContent = item.description;
+      button.appendChild(description);
+      button.addEventListener('click', () => {
+        if (window.OnFoot.useItem(state, id, profile)) {
+          saveProfile();
+          renderInventory();
+          updateUI();
+        }
+      });
+      ui.inventoryItems.appendChild(button);
+    });
+    const collectibles = Object.keys(state.player.inventory.collectibles);
+    const upgrades = Object.keys(state.player.inventory.upgrades);
+    if (collectibles.length) {
+      const label = document.createElement('p');
+      label.textContent = `Collection: ${collectibles.map((id) => window.OnFoot.getItem(id)?.name || id).join(', ')}`;
+      ui.inventoryItems.appendChild(label);
+    }
+    if (upgrades.length) {
+      const label = document.createElement('p');
+      label.textContent = `Upgrades: ${upgrades.map((id) => window.OnFoot.getItem(id)?.name || id).join(', ')}`;
+      ui.inventoryItems.appendChild(label);
+    }
   }
 
   function toggleInventory() {
@@ -678,6 +717,11 @@
     ui.inventoryPanel.hidden = !inventoryOpen;
     if (inventoryOpen) renderInventory();
     resetInput();
+  }
+
+  function hasNearbyFootInteraction() {
+    return Boolean(!storeOpen && !inventoryOpen && window.OnFoot && state.city && state.player
+      && (window.OnFoot.getNearbyStore(state) || window.OnFoot.getNearbyPedestrian(state)));
   }
 
   function interactOnFoot() {
@@ -903,8 +947,13 @@
   }
 
   function updateUI() {
-    ui.gameShell.classList.toggle('driving-hud', started && !state.onFoot);
+    const driving = started && !state.onFoot;
+    ui.gameShell.classList.toggle('driving-hud', driving);
     ui.gameShell.classList.toggle('on-foot', state.onFoot);
+    if (ui.hud) ui.hud.hidden = !driving;
+    document.querySelectorAll('.hud .stat').forEach((stat) => {
+      stat.hidden = !driving || !stat.hasAttribute('data-hud');
+    });
     ui.speed.textContent = state.onFoot ? Math.round((state.player && state.player.speed ? state.player.speed : 0) * 3.6) : Math.round(Math.abs(state.speed) * 3.6);
     ui.gear.textContent = state.onFoot ? 'Walk' : state.speed < -0.2 ? 'R' : state.gear;
     ui.rpm.textContent = state.onFoot ? '0' : Math.round(state.rpm).toLocaleString();
@@ -1058,6 +1107,7 @@
         logic.updateState(state, input, dt);
         discovered = logic.discoverLocations(profile, state.progress);
       }
+      if (window.OnFoot) window.OnFoot.updateNavigation(state);
       if (!state.onFoot && window.JetWeapons) window.JetWeapons.update(state, input, dt);
       if (activities && state.activity && !state.onFoot) {
         const previousStatus = state.activity.status;
@@ -1140,7 +1190,8 @@
       return;
     }
     const control = keyMap[event.code];
-    if (control) {
+    const footInteractionKey = state.onFoot && event.code === 'KeyE' && hasNearbyFootInteraction();
+    if (control && !footInteractionKey) {
       if (control === 'missileQueued' && event.repeat) {
         event.preventDefault();
         return;
@@ -1181,8 +1232,9 @@
       event.preventDefault();
     }
     if (event.code === 'KeyE' && !event.repeat) {
-      if (state.onFoot) interactOnFoot();
-      else if (!(logic.getCar(state.carId).type === 'jet' && state.flying)) interactWithLandmark();
+      if (state.onFoot) {
+        if (hasNearbyFootInteraction()) interactOnFoot();
+      } else if (!(logic.getCar(state.carId).type === 'jet' && state.flying)) interactWithLandmark();
       event.preventDefault();
     }
     if (event.code === 'KeyI' && !event.repeat) {
@@ -1244,6 +1296,7 @@
       }
       const navigation = window.OnFoot.setNavigation(state, store ? store.x : clickX * citySize, store ? store.z : clickY * citySize, store ? store.name : 'Map point');
       navigation.storeId = store ? store.id : null;
+      saveProfile();
       updateUI();
     });
   }

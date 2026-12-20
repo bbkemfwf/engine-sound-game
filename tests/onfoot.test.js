@@ -41,10 +41,14 @@ test('sprinting consumes stamina and walking regenerates it', () => {
   assert.ok(state.player.stamina > drained);
 });
 
-test('jumping uses gravity and A/D strafes relative to mouse look', () => {
+test('jumping uses gravity and WASD turns while Q/E strafes', () => {
   const state = footState();
-  const startX = state.player.x;
+  const startHeading = state.player.heading;
   city.updateState(state, { right: true }, 0.05, logic);
+  assert.ok(state.player.heading < startHeading);
+  state.player.heading = 0;
+  const startX = state.player.x;
+  city.updateState(state, { strafeRight: true }, 0.05, logic);
   assert.ok(state.player.x > startX);
   state.player.heading = 0;
   state.player.y = 0;
@@ -133,4 +137,82 @@ test('pedestrians remain on sidewalks during streaming and movement', () => {
     assert.equal(city.isRoadAt(pedestrian.x, pedestrian.z), false, `pedestrian ${pedestrian.id}`);
     assert.equal(city.isSidewalkAt(pedestrian.x, pedestrian.z), true, `pedestrian ${pedestrian.id}`);
   });
+});
+
+test('every store format has a real item catalog', () => {
+  const requiredTypes = [
+    'grocery', 'market', 'hypermarket', 'convenience', 'bakery', 'butcher', 'fishmonger',
+    'deli', 'liquor', 'health-food', 'farmers-market', 'department', 'big-box',
+    'warehouse-club', 'discount', 'outlet', 'specialty-book', 'specialty-pharmacy',
+    'specialty-toy', 'specialty-pet', 'boutique', 'flagship', 'showroom', 'thrift',
+    'consignment', 'pawn', 'pop-up', 'kiosk', 'duty-free', 'specialty-jewelry',
+    'specialty-sport', 'concept', 'home-improvement', 'electronics', 'office-supplies',
+    'appliance-showroom', 'gun'
+  ];
+  const stores = onfoot.getStores();
+  assert.equal(new Set(stores.map((store) => `${store.x},${store.z}`)).size, stores.length);
+  stores.forEach((store) => {
+    assert.equal(city.isRoadAt(store.x, store.z), false, `${store.id} is on a road`);
+    assert.equal(city.isSidewalkAt(store.x, store.z), true, `${store.id} is not on a sidewalk`);
+    assert.equal(city.collidesWithBuilding(store.x, store.z), false, `${store.id} is inside a building`);
+  });
+  requiredTypes.forEach((type) => {
+    assert.ok(stores.some((store) => store.type === type), `missing store type ${type}`);
+    assert.ok(onfoot.getStoreItems(type).length > 0, `empty catalog ${type}`);
+  });
+});
+
+test('consumables, permanent upgrades, and collectibles persist and work', () => {
+  const state = footState();
+  const profile = logic.createProfile();
+  profile.money = 5000;
+  state.player.stamina = 10;
+  assert.equal(onfoot.buy(state, 'water', profile), true);
+  assert.equal(state.player.inventory.items.water, 1);
+  assert.equal(onfoot.useItem(state, 'water', profile), true);
+  assert.equal(state.player.stamina, 45);
+  assert.equal(state.player.inventory.items.water, undefined);
+  assert.equal(onfoot.useItem(state, 'water', profile), false);
+  assert.equal(onfoot.buy(state, 'running-shoes', profile), true);
+  assert.equal(state.player.maxStamina, 120);
+  assert.equal(state.player.stamina, 120);
+  assert.equal(onfoot.buy(state, 'running-shoes', profile), false);
+  assert.equal(onfoot.buy(state, 'book', profile), true);
+  assert.equal(profile.reputation, 20);
+  assert.equal(state.player.inventory.collectibles.book, 1);
+  const restored = logic.createState('comet', 'free-roam');
+  city.createCityState(restored, { x: 100, z: 100, heading: 0, worldSize: city.CITY_SIZE });
+  onfoot.restore(restored, state.player);
+  assert.equal(restored.player.maxStamina, 120);
+  assert.equal(restored.player.inventory.upgrades['running-shoes'], true);
+  assert.equal(restored.player.inventory.collectibles.book, 1);
+});
+
+test('navigation produces a world-space guide line and restores its destination', () => {
+  const state = footState();
+  const store = onfoot.getStores().find((entry) => entry.type === 'hypermarket');
+  const navigation = onfoot.setNavigation(state, store.x, store.z, store.name);
+  navigation.storeId = store.id;
+  const mesh = city.buildWorldMesh(state, 0);
+  assert.ok(mesh.positions.length > 0);
+  assert.ok(mesh.positions.every(Number.isFinite));
+  state.player.x = store.x;
+  state.player.z = store.z;
+  onfoot.updateNavigation(state);
+  assert.equal(navigation.arrived, true);
+  state.onFoot = false;
+  state.city.x = store.x;
+  state.city.z = store.z;
+  state.player.x = 0;
+  state.player.z = 0;
+  onfoot.updateNavigation(state);
+  assert.equal(navigation.distance, 0);
+  assert.equal(navigation.arrived, true);
+  const restored = logic.createState('comet', 'free-roam');
+  city.createCityState(restored, { x: 100, z: 100, heading: 0, worldSize: city.CITY_SIZE });
+  const restoredNavigation = onfoot.setNavigation(restored, navigation.x, navigation.z, navigation.label);
+  restoredNavigation.storeId = navigation.storeId;
+  assert.equal(restoredNavigation.storeId, store.id);
+  assert.equal(restoredNavigation.label, store.name);
+  assert.ok(restoredNavigation.distance > 0);
 });

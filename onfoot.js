@@ -22,7 +22,50 @@
     { id: 'downtown-guns', name: 'Downtown Guns', type: 'gun', fx: 0.25, fz: 0.25 },
     { id: 'downtown-market', name: 'Downtown Supermarket', type: 'market', fx: 0.25, fz: 0.26 },
     { id: 'waterfront-guns', name: 'Waterfront Guns', type: 'gun', fx: 0.75, fz: 0.75 },
-    { id: 'waterfront-market', name: 'Waterfront Supermarket', type: 'market', fx: 0.75, fz: 0.76 }
+    { id: 'waterfront-market', name: 'Waterfront Supermarket', type: 'market', fx: 0.75, fz: 0.76 },
+    ...[
+      ['corner-grocery', 'Corner Grocery', 'grocery'],
+      ['supercenter', 'Supercenter', 'hypermarket'],
+      ['convenience-store', 'Convenience Store', 'convenience'],
+      ['bakery', 'Bakery', 'bakery'],
+      ['butcher-shop', 'Butcher Shop', 'butcher'],
+      ['fish-monger', 'Fish Monger', 'fishmonger'],
+      ['deli', 'Deli', 'deli'],
+      ['liquor-store', 'Liquor Store', 'liquor'],
+      ['health-food-market', 'Health Food Market', 'health-food'],
+      ['farmers-market', 'Farmers Market', 'farmers-market'],
+      ['department-store', 'Department Store', 'department'],
+      ['big-box-store', 'Big-Box Store', 'big-box'],
+      ['warehouse-club', 'Warehouse Club', 'warehouse-club'],
+      ['discount-store', 'Discount Store', 'discount'],
+      ['outlet-store', 'Outlet Store', 'outlet'],
+      ['bookstore', 'Bookstore', 'specialty-book'],
+      ['pharmacy', 'Pharmacy', 'specialty-pharmacy'],
+      ['toy-store', 'Toy Store', 'specialty-toy'],
+      ['pet-shop', 'Pet Shop', 'specialty-pet'],
+      ['boutique', 'Boutique', 'boutique'],
+      ['flagship-store', 'Flagship Store', 'flagship'],
+      ['furniture-showroom', 'Furniture Showroom', 'showroom'],
+      ['thrift-store', 'Thrift Store', 'thrift'],
+      ['vintage-consignment', 'Vintage Consignment', 'consignment'],
+      ['pawn-antiques', 'Pawn & Antiques', 'pawn'],
+      ['pop-up-shop', 'Pop-Up Shop', 'pop-up'],
+      ['mall-kiosk', 'Mall Kiosk', 'kiosk'],
+      ['duty-free', 'Duty Free', 'duty-free'],
+      ['jewelers', 'Jewelers', 'specialty-jewelry'],
+      ['sporting-goods', 'Sporting Goods', 'specialty-sport'],
+      ['concept-store', 'Concept Store', 'concept'],
+      ['home-improvement', 'Home Improvement', 'home-improvement'],
+      ['electronics-store', 'Electronics Store', 'electronics'],
+      ['office-supplies', 'Office Supplies', 'office-supplies'],
+      ['appliance-showroom', 'Appliance Showroom', 'appliance-showroom']
+    ].map(([id, name, type], index) => ({
+      id,
+      name,
+      type,
+      fx: 0.05 + (index % 8) * 0.11,
+      fz: 0.05 + Math.floor(index / 8) * 0.2
+    }))
   ];
   const DIALOGUE = [
     'Hey, nice weather!',
@@ -52,25 +95,118 @@
     }));
   }
 
+  const ITEM_CATALOG = {};
+  function addItem(item) {
+    ITEM_CATALOG[item.id] = item;
+    return item.id;
+  }
+  function consumable(id, name, price, description, effect) {
+    return addItem({ id, kind: 'consumable', name, price, description, effect });
+  }
+  function upgrade(id, name, price, description, effect) {
+    return addItem({ id, kind: 'upgrade', name, price, description, effect });
+  }
+  function collectible(id, name, price, description, reputation = 25) {
+    return addItem({ id, kind: 'collectible', name, price, description, reputation });
+  }
+
+  WEAPONS.forEach((weapon) => {
+    addItem({ id: weapon.id, kind: 'weapon', name: weapon.name, price: weapon.price, description: `${weapon.damage} damage · ${weapon.capacity}-round magazine` });
+    addItem({ id: `${weapon.id}-ammo`, kind: 'ammo', weaponId: weapon.id, name: `${weapon.name} ammo`, price: weapon.ammoPrice, description: `${weapon.capacity} reserve rounds` });
+  });
+  addItem({ id: 'energy', kind: 'energy', name: 'Energy pack', price: 10, description: 'Restore stamina and health' });
+  consumable('water', 'Bottled water', 2, 'Restore 35 stamina', { stamina: 35 });
+  consumable('bread', 'Fresh bread', 4, 'Restore 20 stamina', { stamina: 20 });
+  consumable('milk', 'Milk', 3, 'Restore 25 stamina', { stamina: 25 });
+  consumable('eggs', 'Farm eggs', 5, 'Restore 30 stamina', { stamina: 30 });
+  consumable('apples', 'Fresh apples', 3, 'Restore 20 stamina', { stamina: 20 });
+  consumable('coffee', 'Coffee', 4, 'Restore 45 stamina', { stamina: 45 });
+  consumable('snacks', 'Snack pack', 3, 'Restore 25 stamina', { stamina: 25 });
+  consumable('pastry', 'Pastry', 5, 'Restore 30 stamina', { stamina: 30 });
+  consumable('beef', 'Fresh beef', 12, 'Restore 60 stamina', { stamina: 60 });
+  consumable('chicken', 'Roast chicken', 10, 'Restore 50 stamina', { stamina: 50 });
+  consumable('fish', 'Fresh fish', 11, 'Restore 55 stamina', { stamina: 55 });
+  consumable('sushi', 'Sushi box', 14, 'Restore 65 stamina', { stamina: 65 });
+  consumable('sandwich', 'Deli sandwich', 7, 'Restore 40 stamina', { stamina: 40 });
+  consumable('cheese', 'Aged cheese', 8, 'Restore 35 stamina', { stamina: 35 });
+  consumable('wine', 'Bottle of wine', 18, 'Restore 50 stamina', { stamina: 50 });
+  consumable('beer', 'Craft beer', 8, 'Restore 30 stamina', { stamina: 30 });
+  consumable('vegetables', 'Fresh vegetables', 6, 'Restore 35 stamina', { stamina: 35 });
+  consumable('honey', 'Local honey', 9, 'Restore 40 stamina', { stamina: 40 });
+  consumable('protein', 'Protein shake', 6, 'Restore 55 stamina', { stamina: 55 });
+  consumable('medicine', 'First-aid medicine', 15, 'Restore 60 health', { health: 60 });
+  consumable('chocolate', 'Chocolate box', 7, 'Restore 30 stamina', { stamina: 30 });
+  consumable('perfume', 'Duty-free perfume', 30, 'Restore 20 stamina and gain reputation', { stamina: 20, reputation: 10 });
+  upgrade('running-shoes', 'Running shoes', 120, 'Permanently increase maximum stamina by 20', { maxStamina: 20 });
+  upgrade('workwear', 'Workwear', 150, 'Permanently increase maximum health by 20', { maxHealth: 20 });
+  upgrade('backpack', 'Travel backpack', 90, 'Increase maximum stamina by 10', { maxStamina: 10 });
+  upgrade('vitamins', 'Daily vitamins', 100, 'Increase maximum health by 10', { maxHealth: 10 });
+  upgrade('training-manual', 'Training manual', 200, 'Gain 250 XP', { xp: 250 });
+  upgrade('city-guide', 'City business guide', 180, 'Gain 40 reputation', { reputation: 40 });
+  collectible('book', 'City history book', 20, 'Collect a piece of city history', 20);
+  collectible('toy', 'Model car', 25, 'Collect a detailed model car', 20);
+  collectible('pet-toy', 'Pet toy', 15, 'Collect a pet toy', 10);
+  collectible('designer-jacket', 'Designer jacket', 180, 'Collect a designer jacket', 60);
+  collectible('flagship-piece', 'Flagship design piece', 300, 'Collect a flagship design piece', 100);
+  collectible('furniture', 'Designer furniture', 220, 'Collect a showroom furniture piece', 70);
+  collectible('vintage-watch', 'Vintage watch', 160, 'Collect a vintage watch', 55);
+  collectible('retro-console', 'Retro console', 140, 'Collect a retro console', 50);
+  collectible('antique', 'Antique clock', 130, 'Collect an antique clock', 45);
+  collectible('pop-up-print', 'Limited-edition print', 45, 'Collect a limited-edition print', 30);
+  collectible('kiosk-trinket', 'Mall trinket', 12, 'Collect a mall trinket', 10);
+  collectible('jewelry', 'Designer jewelry', 240, 'Collect a jewelry showcase piece', 80);
+  collectible('sport-trophy', 'Sporting trophy', 90, 'Collect a sporting-goods trophy', 35);
+  collectible('electronics-piece', 'Limited electronics', 130, 'Collect a limited electronics piece', 45);
+  collectible('appliance', 'Designer appliance', 160, 'Collect a showroom appliance', 50);
+
+  const STORE_CATALOGS = {
+    gun: WEAPONS.flatMap((weapon) => [weapon.id, `${weapon.id}-ammo`]),
+    market: ['energy', 'water', 'bread', 'coffee', 'pistol-ammo'],
+    grocery: ['water', 'bread', 'milk', 'eggs', 'apples'],
+    hypermarket: ['water', 'bread', 'milk', 'coffee', 'energy', 'backpack', 'training-manual'],
+    convenience: ['water', 'coffee', 'snacks', 'energy'],
+    bakery: ['bread', 'pastry', 'coffee'],
+    butcher: ['beef', 'chicken'],
+    fishmonger: ['fish', 'sushi'],
+    deli: ['sandwich', 'cheese', 'bread'],
+    liquor: ['wine', 'beer', 'chocolate'],
+    'health-food': ['protein', 'vegetables', 'vitamins'],
+    'farmers-market': ['apples', 'vegetables', 'honey', 'eggs'],
+    department: ['running-shoes', 'workwear', 'backpack', 'designer-jacket'],
+    'big-box': ['workwear', 'training-manual', 'furniture'],
+    'warehouse-club': ['water', 'protein', 'coffee', 'backpack'],
+    discount: ['snacks', 'water', 'chocolate', 'kiosk-trinket'],
+    outlet: ['running-shoes', 'designer-jacket', 'vintage-watch'],
+    'specialty-book': ['book', 'training-manual', 'city-guide'],
+    'specialty-pharmacy': ['medicine', 'vitamins', 'protein'],
+    'specialty-toy': ['toy', 'retro-console', 'pop-up-print'],
+    'specialty-pet': ['pet-toy', 'chicken', 'vitamins'],
+    boutique: ['designer-jacket', 'running-shoes', 'flagship-piece'],
+    flagship: ['flagship-piece', 'designer-jacket', 'city-guide'],
+    showroom: ['furniture', 'workwear', 'training-manual'],
+    thrift: ['book', 'vintage-watch', 'designer-jacket'],
+    consignment: ['vintage-watch', 'retro-console', 'antique'],
+    pawn: ['antique', 'retro-console', 'vintage-watch'],
+    'pop-up': ['pop-up-print', 'snacks', 'toy'],
+    kiosk: ['coffee', 'snacks', 'kiosk-trinket'],
+    'duty-free': ['perfume', 'wine', 'chocolate'],
+    'specialty-jewelry': ['jewelry', 'vintage-watch'],
+    'specialty-sport': ['running-shoes', 'protein', 'sport-trophy'],
+    concept: ['designer-jacket', 'book', 'pop-up-print'],
+    'home-improvement': ['workwear', 'training-manual', 'furniture'],
+    electronics: ['retro-console', 'electronics-piece', 'training-manual'],
+    'office-supplies': ['book', 'training-manual', 'city-guide'],
+    'appliance-showroom': ['appliance', 'furniture', 'workwear']
+  };
+
   function getStoreItems(type) {
-    if (type === 'market') {
-      return [
-        { id: 'energy', kind: 'energy', name: 'Energy pack', price: 10, description: 'Restore stamina and health' },
-        { id: 'pistol-ammo', kind: 'ammo', weaponId: 'pistol', name: 'Pistol ammo', price: 25, description: '12 reserve rounds' }
-      ];
-    }
-    return WEAPONS.flatMap((weapon) => [
-      { id: weapon.id, kind: 'weapon', name: weapon.name, price: weapon.price, description: `${weapon.damage} damage · ${weapon.capacity}-round magazine` },
-      { id: `${weapon.id}-ammo`, kind: 'ammo', weaponId: weapon.id, name: `${weapon.name} ammo`, price: weapon.ammoPrice, description: `${weapon.capacity} reserve rounds` }
-    ]);
+    const storeType = typeof type === 'string' ? type : type && type.type;
+    const ids = STORE_CATALOGS[storeType] || STORE_CATALOGS.market;
+    return ids.map((id) => ITEM_CATALOG[id]).filter(Boolean).map((item) => ({ ...item, effect: item.effect ? { ...item.effect } : undefined }));
   }
 
   function findItem(id) {
-    for (const type of ['gun', 'market']) {
-      const item = getStoreItems(type).find((entry) => entry.id === id);
-      if (item) return item;
-    }
-    return null;
+    return Object.values(ITEM_CATALOG).find((entry) => entry.id === id) || null;
   }
 
   function ensureState(state) {
@@ -80,8 +216,10 @@
     if (!Number.isFinite(player.x)) player.x = city ? city.x : 0;
     if (!Number.isFinite(player.z)) player.z = city ? city.z : 0;
     if (!Number.isFinite(player.heading)) player.heading = city ? city.heading : 0;
-    if (!Number.isFinite(player.stamina)) player.stamina = 100;
-    if (!Number.isFinite(player.health)) player.health = 100;
+    if (!Number.isFinite(player.maxStamina)) player.maxStamina = 100;
+    if (!Number.isFinite(player.maxHealth)) player.maxHealth = 100;
+    if (!Number.isFinite(player.stamina)) player.stamina = player.maxStamina;
+    if (!Number.isFinite(player.health)) player.health = player.maxHealth;
     if (!Number.isFinite(player.y)) player.y = 0;
     if (!Number.isFinite(player.verticalVelocity)) player.verticalVelocity = 0;
     if (!Number.isFinite(player.kills)) player.kills = 0;
@@ -93,6 +231,9 @@
     const inventory = player.inventory;
     if (!Array.isArray(inventory.owned)) inventory.owned = ['pistol'];
     if (!inventory.ammo) inventory.ammo = {};
+    if (!inventory.items || typeof inventory.items !== 'object') inventory.items = {};
+    if (!inventory.collectibles || typeof inventory.collectibles !== 'object') inventory.collectibles = {};
+    if (!inventory.upgrades || typeof inventory.upgrades !== 'object') inventory.upgrades = {};
     if (!player.magazine) player.magazine = { pistol: 12 };
     WEAPONS.forEach((weapon) => {
       if (!Number.isFinite(inventory.ammo[weapon.id])) inventory.ammo[weapon.id] = 0;
@@ -176,13 +317,16 @@
     ensureState(state);
     if (!saved || typeof saved !== 'object') return state;
     const player = state.player;
-    ['x', 'z', 'heading', 'y', 'verticalVelocity', 'stamina', 'health', 'kills'].forEach((key) => {
+    ['x', 'z', 'heading', 'y', 'verticalVelocity', 'maxStamina', 'maxHealth', 'stamina', 'health', 'kills'].forEach((key) => {
       if (Number.isFinite(saved[key])) player[key] = saved[key];
     });
     if (saved.inventory && typeof saved.inventory === 'object') {
       player.inventory = {
         owned: Array.isArray(saved.inventory.owned) ? [...saved.inventory.owned] : ['pistol'],
-        ammo: { ...(saved.inventory.ammo || {}) }
+        ammo: { ...(saved.inventory.ammo || {}) },
+        items: { ...(saved.inventory.items || {}) },
+        collectibles: { ...(saved.inventory.collectibles || {}) },
+        upgrades: { ...(saved.inventory.upgrades || {}) }
       };
     }
     if (saved.magazine && typeof saved.magazine === 'object') player.magazine = { ...saved.magazine };
@@ -225,6 +369,27 @@
     return line;
   }
 
+  function applyItemEffect(state, profile, effect = {}) {
+    const player = state.player;
+    if (Number.isFinite(effect.stamina)) player.stamina = clamp(player.stamina + effect.stamina, 0, player.maxStamina);
+    if (Number.isFinite(effect.health)) player.health = clamp(player.health + effect.health, 0, player.maxHealth);
+    if (Number.isFinite(effect.maxStamina)) {
+      player.maxStamina += effect.maxStamina;
+      player.stamina = player.maxStamina;
+    }
+    if (Number.isFinite(effect.maxHealth)) {
+      player.maxHealth += effect.maxHealth;
+      player.health = player.maxHealth;
+    }
+    if (profile && Number.isFinite(effect.xp)) {
+      profile.xp = Math.max(0, (Number.isFinite(profile.xp) ? profile.xp : 0) + effect.xp);
+      profile.level = 1 + Math.floor(profile.xp / 1000);
+    }
+    if (profile && Number.isFinite(effect.reputation)) {
+      profile.reputation = Math.max(0, (Number.isFinite(profile.reputation) ? profile.reputation : 0) + effect.reputation);
+    }
+  }
+
   function buy(state, itemId, profile) {
     ensureState(state);
     const item = findItem(itemId);
@@ -232,6 +397,16 @@
     const player = state.player;
     if (item.kind === 'weapon' && player.inventory.owned.includes(item.id)) {
       state.message = `${item.name} is already in your inventory`;
+      state.messageTime = 2;
+      return false;
+    }
+    if (item.kind === 'upgrade' && player.inventory.upgrades[item.id]) {
+      state.message = `${item.name} is already installed`;
+      state.messageTime = 2;
+      return false;
+    }
+    if (item.kind === 'collectible' && player.inventory.collectibles[item.id]) {
+      state.message = `${item.name} is already in your collection`;
       state.messageTime = 2;
       return false;
     }
@@ -261,10 +436,38 @@
       player.inventory.ammo[item.weaponId] = Math.min(weapon.capacity * 3, reserve + weapon.capacity);
       state.message = `Bought ${item.name}`;
     } else if (item.kind === 'energy') {
-      player.stamina = 100;
-      player.health = 100;
+      player.stamina = player.maxStamina;
+      player.health = player.maxHealth;
       state.message = 'Energy pack used — stamina and health restored';
+    } else if (item.kind === 'consumable') {
+      player.inventory.items[item.id] = (player.inventory.items[item.id] || 0) + 1;
+      state.message = `Bought ${item.name} — use it from your inventory`;
+    } else if (item.kind === 'upgrade') {
+      player.inventory.upgrades[item.id] = true;
+      applyItemEffect(state, profile, item.effect);
+      state.message = `Installed ${item.name}`;
+    } else if (item.kind === 'collectible') {
+      player.inventory.collectibles[item.id] = (player.inventory.collectibles[item.id] || 0) + 1;
+      applyItemEffect(state, profile, { reputation: item.reputation });
+      state.message = `Collected ${item.name} · +${item.reputation} reputation`;
     }
+    state.messageTime = 2;
+    return true;
+  }
+
+  function useItem(state, itemId, profile) {
+    ensureState(state);
+    const item = findItem(itemId);
+    const count = state.player.inventory.items[itemId] || 0;
+    if (!item || item.kind !== 'consumable' || count <= 0) {
+      state.message = 'That item is not in your inventory';
+      state.messageTime = 2;
+      return false;
+    }
+    state.player.inventory.items[itemId] = count - 1;
+    if (state.player.inventory.items[itemId] <= 0) delete state.player.inventory.items[itemId];
+    applyItemEffect(state, profile, item.effect);
+    state.message = `Used ${item.name}`;
     state.messageTime = 2;
     return true;
   }
@@ -400,9 +603,9 @@
   function updateNavigation(state, announce = false) {
     const navigation = state.navigation;
     if (!navigation) return;
-    const player = state.player;
-    const dx = navigation.x - player.x;
-    const dz = navigation.z - player.z;
+    const position = state.city && !state.onFoot ? state.city : state.player;
+    const dx = navigation.x - position.x;
+    const dz = navigation.z - position.z;
     navigation.distance = Math.hypot(dx, dz);
     navigation.direction = directionName(dx, dz);
     navigation.arrived = navigation.distance < 5;
@@ -450,7 +653,9 @@
     player.fireCooldown = Math.max(0, player.fireCooldown - step);
     updateReload(state, step);
     const forward = (input.throttle ? 1 : 0) - (input.brake ? 1 : 0);
-    const strafe = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const turn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const strafe = (input.strafeRight ? 1 : 0) - (input.strafeLeft ? 1 : 0);
+    if (turn) player.heading -= turn * 2.2 * step;
     const moving = forward !== 0 || strafe !== 0;
     const sprinting = Boolean(input.boost && moving && player.stamina > 0);
     const speed = sprinting ? 6 : 3.2;
@@ -494,8 +699,8 @@
     player.walkPhase += Math.abs(moved) * 2;
     player.speed = Math.abs(moved) / Math.max(step, 0.0001);
     player.sprinting = sprinting && moved !== 0;
-    if (player.sprinting) player.stamina = clamp(player.stamina - 18 * step, 0, 100);
-    else player.stamina = clamp(player.stamina + 10 * step, 0, 100);
+    if (player.sprinting) player.stamina = clamp(player.stamina - 18 * step, 0, player.maxStamina);
+    else player.stamina = clamp(player.stamina + 10 * step, 0, player.maxStamina);
     city.x = player.x;
     city.z = player.z;
     city.heading = player.heading;
@@ -570,7 +775,21 @@
     });
     if (state.navigation) {
       const navigation = state.navigation;
-      if (Math.hypot(navigation.x - city.x, navigation.z - city.z) <= viewDistance) {
+      const dx = navigation.x - city.x;
+      const dz = navigation.z - city.z;
+      const distance = Math.hypot(dx, dz);
+      const lineLength = Math.min(distance, viewDistance);
+      if (distance > 0 && lineLength > 0) {
+        const directionX = dx / distance;
+        const directionZ = dz / distance;
+        const angle = Math.atan2(directionX, directionZ);
+        const local = Geometry.emptyData();
+        Geometry.addBox(local, [0, 0, 0], [0.45, 0.08, 3.2], [0.95, 0.75, 0.1], M.EMISSIVE);
+        for (let travelled = 4; travelled <= lineLength; travelled += 8) {
+          appendTransformed(data, local, [city.x + directionX * travelled, 0.12, city.z + directionZ * travelled], angle);
+        }
+      }
+      if (distance <= viewDistance) {
         Geometry.addBox(data, [navigation.x, 2.5, navigation.z], [0.25, 5, 0.25], [0.95, 0.75, 0.1], M.EMISSIVE);
       }
     }
@@ -588,6 +807,7 @@
     ensureState,
     getStores,
     getStoreItems,
+    getItem: findItem,
     getWeapon,
     toggleVehicle,
     restore,
@@ -595,11 +815,13 @@
     getNearbyPedestrian,
     talkToPedestrian,
     buy,
+    useItem,
     equip,
     reload,
     fire,
     setNavigation,
     getNavigationText,
+    updateNavigation,
     updateState,
     addMesh
   };

@@ -808,6 +808,11 @@ body.menu-open .help {
   display: none;
 }
 
+.hud[hidden],
+.stat[hidden] {
+  display: none !important;
+}
+
 #map-title {
   color: #bae6fd;
   font-size: 0.72rem;

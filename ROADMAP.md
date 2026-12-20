@@ -69,8 +69,10 @@ Implemented in this branch:
 
 - F-style vehicle exit/entry with a separate parked car, mouse-look WASD movement, gravity jumping, sprint stamina, health, weapon hotkeys, and persistent inventory/position saves.
 - Pistol, SMG, and rifle inventory with magazines, reserve ammunition, reloading, gun stores, supermarkets, and energy packs.
+- Data-driven catalogs for grocery, supermarket, hypermarket, convenience, specialty food/drink, farmers market, department, home-improvement/electronics/office-supply big-box, warehouse/discount/outlet, specialty retail (including jewelry and sporting goods), boutique/concept/flagship, furniture/appliance showroom, thrift/consignment/pawn, pop-up, kiosk, and duty-free stores.
+- Usable food/drink consumables, permanent stamina/health/XP/reputation upgrades, collectible items, and persistent inventory rendering.
 - Arcade pedestrian combat with segment-based hits, dialogue, and non-graphic elimination; pedestrians stay on sidewalks during movement and streaming.
-- Expandable clickable minimap with working pointer input, store markers, distance and cardinal-direction navigation, a fullscreen button, and a driving-only speed/money/RPM/health HUD.
+- Expandable clickable minimap with working pointer input, unique sidewalk store markers, distance and cardinal-direction navigation, a saved destination, a dashed 3D guidance line and beacon in both renderers, a fullscreen button, and a driving-only speed/money/RPM/health HUD.
 - Player, store, shot, and destination meshes in both renderers.
 
 ## Graphics foundation
