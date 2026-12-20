@@ -40,9 +40,10 @@ test('street race validates ordered checkpoints and pays once', () => {
 
 test('police pursuit requires actual distance from officers', () => {
   const state = cityState('police-pursuit');
-  state.city.x = 7500;
-  state.city.z = 2500;
-  state.city.police.forEach((officer) => { officer.x = 9000; officer.z = 9000; });
+  const definition = Activities.getActivity('police-pursuit');
+  state.city.x = definition.x;
+  state.city.z = definition.z;
+  state.city.police.forEach((officer) => { officer.x = 0; officer.z = 0; });
   state.activity.progress = 29.99;
   Activities.updateActivity(state, 0.05, logic, logic.createProfile());
   assert.equal(state.activity.status, 'complete');

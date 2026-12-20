@@ -8,42 +8,42 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const ACTIVITIES = [
     {
-      id: 'street-race', name: 'Street Race', type: 'race', x: 1000, z: 1000, reward: 500, xp: 200, time: 90, target: 5,
+      id: 'street-race', name: 'Street Race', type: 'race', x: 100, z: 100, reward: 500, xp: 200, time: 90, target: 5,
       description: 'Pass five ordered city checkpoints.',
-      route: [[1000, 1000], [1500, 1000], [1500, 1500], [1000, 1500], [1000, 1000]]
+      route: [[100, 100], [200, 100], [200, 200], [100, 200], [100, 100]]
     },
     {
-      id: 'highway-race', name: 'Highway Race', type: 'race', x: 9000, z: 9000, reward: 700, xp: 250, time: 75, target: 2500,
-      description: 'Maintain speed and cover 2,500 metres on the highway.',
+      id: 'highway-race', name: 'Highway Race', type: 'race', x: 900, z: 900, reward: 700, xp: 250, time: 75, target: 250,
+      description: 'Maintain speed and cover 250 metres on the highway.',
       route: []
     },
     {
-      id: 'drift-competition', name: 'Drift Competition', type: 'drift', x: 5000, z: 5000, reward: 600, xp: 220, time: 60, target: 1500,
-      description: 'Build 1,500 drift points with controlled slides.',
+      id: 'drift-competition', name: 'Drift Competition', type: 'drift', x: 500, z: 500, reward: 600, xp: 220, time: 60, target: 150,
+      description: 'Build 150 drift points with controlled slides.',
       route: []
     },
     {
-      id: 'police-pursuit', name: 'Police Pursuit', type: 'pursuit', x: 7500, z: 2500, reward: 800, xp: 300, time: 45, target: 30,
+      id: 'police-pursuit', name: 'Police Pursuit', type: 'pursuit', x: 750, z: 250, reward: 800, xp: 300, time: 45, target: 30,
       description: 'Stay clear of police for 30 seconds.',
       route: []
     },
     {
-      id: 'delivery-mission', name: 'Delivery Mission', type: 'delivery', x: 2000, z: 2000, reward: 450, xp: 150, time: 120, target: 2,
+      id: 'delivery-mission', name: 'Delivery Mission', type: 'delivery', x: 200, z: 200, reward: 450, xp: 150, time: 120, target: 2,
       description: 'Collect the parcel, then deliver it to the marked address.',
-      route: [[2000, 2000], [3000, 3000]]
+      route: [[200, 200], [300, 300]]
     },
     {
-      id: 'taxi-mission', name: 'Taxi Mission', type: 'taxi', x: 3000, z: 2000, reward: 400, xp: 140, time: 120, target: 2,
+      id: 'taxi-mission', name: 'Taxi Mission', type: 'taxi', x: 300, z: 200, reward: 400, xp: 140, time: 120, target: 2,
       description: 'Pick up a passenger and reach the destination before time expires.',
-      route: [[3000, 2000], [4000, 3000]]
+      route: [[300, 200], [400, 300]]
     },
     {
-      id: 'driving-school', name: 'Driving School', type: 'training', x: 500, z: 500, reward: 300, xp: 120, time: 120, target: 4,
+      id: 'driving-school', name: 'Driving School', type: 'training', x: 100, z: 300, reward: 300, xp: 120, time: 120, target: 4,
       description: 'Complete acceleration, braking, steering, and controlled drift tasks.',
       route: []
     },
     {
-      id: 'collection-challenge', name: 'Collection Challenge', type: 'collection', x: 4500, z: 500, reward: 900, xp: 350, time: 0, target: 5,
+      id: 'collection-challenge', name: 'Collection Challenge', type: 'collection', x: 400, z: 100, reward: 900, xp: 350, time: 0, target: 5,
       description: 'Own five vehicles to complete the collection challenge.',
       route: []
     }
@@ -123,7 +123,7 @@
     const city = state.city;
     if (definition.id === 'street-race') {
       const point = definition.route[activity.stage];
-      if (point && distanceTo(city.x, city.z, point) < 38 && Math.abs(state.speed) > 2) {
+      if (point && distanceTo(city.x, city.z, point) < 15 && Math.abs(state.speed) > 2) {
         activity.stage += 1;
         activity.progress = activity.stage;
         if (activity.stage >= definition.target) finish(state, logic, profile);
@@ -141,13 +141,13 @@
       const officers = Array.isArray(city.police) ? city.police : [];
       const nearest = officers.reduce((minimum, officer) => Math.min(minimum, Math.hypot(officer.x - city.x, officer.z - city.z)), Infinity);
       const safeDistance = officers.length ? nearest : 0;
-      if (safeDistance > 28) activity.progress += step;
+      if (safeDistance > 12) activity.progress += step;
       else activity.timeLeft = Math.max(0, activity.timeLeft - step);
-      activity.message = safeDistance > 28 ? `Evasion ${activity.progress.toFixed(1)}/${definition.target}s` : 'Police too close — break away!';
+      activity.message = safeDistance > 12 ? `Evasion ${activity.progress.toFixed(1)}/${definition.target}s` : 'Police too close — break away!';
       if (activity.progress >= definition.target) finish(state, logic, profile);
     } else if (definition.id === 'delivery-mission' || definition.id === 'taxi-mission') {
       const point = definition.route[activity.stage];
-      if (point && distanceTo(city.x, city.z, point) < 38 && Math.abs(state.speed) < 12) {
+      if (point && distanceTo(city.x, city.z, point) < 15 && Math.abs(state.speed) < 12) {
         activity.stage += 1;
         activity.progress = activity.stage;
         if (activity.stage >= definition.target) {

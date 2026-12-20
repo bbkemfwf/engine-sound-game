@@ -85,6 +85,18 @@
     };
   }
 
+  function updateThrottleBoost(state, throttle, step) {
+    const direction = throttle ? 1 : -1;
+    const rate = throttle ? 0.55 : 0.8;
+    state.throttleBoost = clamp((state.throttleBoost || 0) + direction * rate * step, 0, 1);
+  }
+
+  function driveForce(state, car, drivetrainTraction, speedRatio, fuelFactor = 1) {
+    const speedFade = clamp(1 - state.speed / Math.max(car.maxSpeed, 1), 0, 1);
+    const progressiveBoost = 1 + speedRatio * 0.25 + (state.throttleBoost || 0) * 0.55;
+    return car.acceleration * speedFade * drivetrainTraction * progressiveBoost * fuelFactor;
+  }
+
   function purchaseUpgrade(profile, type) {
     const costs = { engine: 300, brakes: 200, suspension: 200, tyres: 200, exhaust: 250 };
     if (!costs[type] || !profile.customization) return false;
@@ -214,6 +226,8 @@
       altitude: 0,
       verticalSpeed: 0,
       flightStrafe: 0,
+      flightHeading: 0,
+      throttleBoost: 0,
       landingGear: getCar(carId).type === 'jet',
       flightMode: false,
       flying: false,
@@ -257,10 +271,14 @@
 
   function updateFlight(state, input, step, car) {
     if (car.type !== 'jet') return;
+    const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const cityHeading = state.city && Number.isFinite(state.city.heading) ? state.city.heading : null;
+    if (!state.flying && cityHeading !== null) state.flightHeading = cityHeading;
     if (state.flightMode && !state.flying && state.speed >= car.maxSpeed * 0.45) {
       state.flying = true;
       state.altitude = Math.max(state.altitude, 0.1);
-      state.message = 'Jet airborne — W down, S up, A/D sides';
+      if (cityHeading !== null) state.flightHeading = cityHeading;
+      state.message = 'Jet airborne — W down, S up, A/D turn';
       state.messageTime = 3;
     }
     if (!state.flying) {
@@ -270,9 +288,10 @@
       state.landingGear = true;
       return;
     }
+    const heading = Number.isFinite(state.flightHeading) ? state.flightHeading : (cityHeading || 0);
+    state.flightHeading = heading - steer * 0.85 * (car.handling || 1) * step;
     const climb = input.brake || input.handbrake ? 1 : input.throttle ? -1 : 0;
-    const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const targetStrafe = steer * 12;
+    const targetStrafe = steer * 3;
     state.flightStrafe += (targetStrafe - state.flightStrafe) * Math.min(1, step * 4);
     const targetVerticalSpeed = climb * 10;
     state.verticalSpeed += (targetVerticalSpeed - state.verticalSpeed) * Math.min(1, step * 4);
@@ -286,6 +305,7 @@
       state.flying = false;
       state.flightMode = false;
       state.landingGear = true;
+      if (cityHeading !== null) state.flightHeading = cityHeading;
       state.message = 'Jet landed';
       state.messageTime = 2;
     }
@@ -295,9 +315,10 @@
     const speedRatio = clamp(Math.abs(state.speed) / Math.max(car.maxSpeed, 1), 0, 1);
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     state.elapsed = (state.elapsed || 0) + step;
-    const targetSteering = steer * 0.42 * (1 - speedRatio * 0.55);
+    const targetSteering = -steer * 0.42 * (1 - speedRatio * 0.55);
     state.steeringAngle += (targetSteering - state.steeringAngle) * Math.min(1, step * 8);
-    const wheelRadius = car.model && car.model.wheelSize ? car.model.wheelSize : 0.65;
+    const wheelDiameter = (car.model && car.model.wheelSize ? car.model.wheelSize : 0.65) + (state.customization && state.customization.rims === 'large' ? 0.1 : 0);
+    const wheelRadius = Math.max(0.1, wheelDiameter * 0.5);
     state.wheelRotation = ((state.wheelRotation || 0) + state.speed * step / wheelRadius) % (Math.PI * 2);
     const targetRoll = -steer * speedRatio * 0.09 * (car.handling || 1);
     const targetPitch = (input.brake ? -0.055 : input.throttle ? 0.035 : 0) * speedRatio;
@@ -322,6 +343,7 @@
     const brake = input.brake ? 1 : 0;
     const handbrake = input.handbrake ? 1 : 0;
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    updateThrottleBoost(state, throttle, step);
     state.collisionCooldown = Math.max(0, (state.collisionCooldown || 0) - step);
     state.absActive = false;
     state.tractionActive = false;
@@ -334,7 +356,7 @@
     const drivetrainTraction = drivetrain === 'fwd' ? 0.92 : drivetrain === 'rwd' ? 1 : 1.06;
     let acceleration = -0.25 - state.speed * 0.015;
     if (throttle) {
-      let drive = car.acceleration * (1 - state.speed / car.maxSpeed) * drivetrainTraction;
+      let drive = driveForce(state, car, drivetrainTraction, speedRatio);
       if (state.tractionControl && Math.abs(state.lateralVelocity) > 2.5 && speedRatio < 0.8) {
         drive *= 0.72;
         state.tractionActive = true;
@@ -353,7 +375,9 @@
     state.speed = clamp(state.speed + acceleration * step, -car.maxSpeed * 0.25, car.maxSpeed);
     updateFlight(state, input, step, car);
     const airborne = car.type === 'jet' && state.altitude > 2;
-    state.progress += state.speed * step;
+    const flightHeading = airborne && Number.isFinite(state.flightHeading) ? state.flightHeading : 0;
+    state.progress += state.speed * step * (airborne ? Math.cos(flightHeading) : 1);
+    if (airborne) state.lateral += Math.sin(flightHeading) * state.speed * step;
     const curveForce = !airborne && state.mode !== 'free-roam' ? (curveAt(state.progress + 4) - curveAt(state.progress)) * state.speed * step * 0.1 : 0;
     const targetTransfer = (brake ? 1 : throttle ? -0.6 : 0) * speedRatio;
     state.weightTransfer += (targetTransfer - state.weightTransfer) * Math.min(1, step * 4);
@@ -450,6 +474,8 @@
     hexToRgb,
     rgbToHex,
     customizationStats,
+    updateThrottleBoost,
+    driveForce,
     purchaseUpgrade,
     claimReward,
     awardCheckpointPoints,

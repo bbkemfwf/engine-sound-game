@@ -33,7 +33,14 @@ Implemented in this branch:
 - Persistent driver statistics, 25 discoverable locations, achievements, rotating daily/weekly challenges, repair costs, and photography mode with orbit, zoom, and FOV controls.
 - Standalone Drag Race time attack with personal best tracking.
 - Opening main menu with Play, Garage, Career, and Settings actions.
-- Free Roam City with a 10 km × 10 km coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
+- Free Roam City with a 1000 × 1000 metre coordinate world, 12 connected districts, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, persistent city position, and coordinate-based discovery gates.
+
+## Gameplay refinements
+
+- Matched wheel radius, organized rolling geometry, fixed brake calipers, and steering direction aligned with the vehicle.
+- AI traffic uses varied catalogue models and owned-car selections at 1:1 scale; contact stops the player.
+- Sustained throttle builds a progressive acceleration boost in road and city physics.
+- The city, roads, discoveries, landmarks, and activities use a playable 1000 × 1000 metre layout with legacy-position remapping.
 
 ## Vehicle and city expansion
 
@@ -46,7 +53,7 @@ Implemented in this branch:
 ## Vehicle gameplay
 
 - Reverse driving with an R gear display and cumulative career distance.
-- Jet takeoff, WASD flight (W down, S up, A/D sideways), landing, and visible landing gear.
+- Jet takeoff, WASD flight (W down, S up, A/D turn the whole aircraft and nose), landing, and visible landing gear.
 - Retracted landing gear stays attached to the jet, with a separate ground-level shadow during flight.
 - Round procedural tires and rims in both renderers.
 
@@ -56,7 +63,7 @@ Implemented in this branch:
 - Detailed procedural vehicle parts, architectural details, contact shadows, road wear, puddles, and animated 3D rain with ground splashes in city and road modes.
 - Software-renderer specular shading and matching geometry improvements.
 - Blueprint Phase 1 adds validated graphics/physics preferences, persisted quality presets, a debug overlay, capability detection, a bounded texture cache, and real low/medium/high effects in both renderers.
-- Reflection probes, true shadow maps, ambient occlusion, and high-resolution texture assets remain later work.
+- Reflection probes, SSAO, screen-space reflections, and high-resolution texture assets remain later work; optional single-sun depth shadows have capability detection and fallback.
 
 ## Phase 2 — Environment and renderer expansion
 

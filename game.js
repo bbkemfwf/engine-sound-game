@@ -188,6 +188,7 @@
 
   function createGameState(carId, mode) {
     const nextState = logic.createState(carId, mode, profile.customization);
+    nextState.aiVehicleIds = Array.isArray(profile.ownedVehicles) ? [...new Set([...profile.ownedVehicles, carId])] : [carId];
     const savedDamage = profile.damage && profile.damage[carId];
     nextState.damage = Number.isFinite(savedDamage) ? savedDamage : 0;
     if (mode === 'free-roam' && window.CityEngine) {

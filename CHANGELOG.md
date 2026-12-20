@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Build 23 gameplay refinements
+
+- Improved wheel radius, rolling geometry, brake-caliper behavior, and steering direction.
+- Added varied 1:1 AI vehicle models, including owned-car selections, and full stops on traffic contact.
+- Added progressive throttle acceleration and coordinated jet nose/body turning.
+- Resized the city and all dependent layouts to 1000 × 1000 metres with legacy save-position remapping.
+- Added focused gameplay regression tests; all 91 tests pass.
+
 ## Unreleased — vehicle and city expansion
 
 - Expanded the catalogue to 154 vehicles with varied body and lighting/grille designs, drivetrains, and handling trims.

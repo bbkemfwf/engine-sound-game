@@ -505,7 +505,8 @@
       const carZ = cityCamera ? cityCamera.carZ : state.progress;
       const altitude = state.altitude || 0;
       const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-      const angle = cityCamera ? cityCamera.angle : -steer * 0.12 - state.lateralVelocity * 0.025;
+      const flightAngle = car.type === 'jet' && state.flying && Number.isFinite(state.flightHeading) ? state.flightHeading : null;
+      const angle = cityCamera ? cityCamera.angle : flightAngle !== null ? flightAngle : -steer * 0.12 - state.lateralVelocity * 0.025;
       let eye = cityCamera ? cityCamera.eye : null;
       let target = cityCamera ? cityCamera.target : null;
       if (!cityCamera) {
