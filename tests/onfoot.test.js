@@ -216,3 +216,54 @@ test('navigation produces a world-space guide line and restores its destination'
   assert.equal(restoredNavigation.label, store.name);
   assert.ok(restoredNavigation.distance > 0);
 });
+
+test('streamed stores cover every district with safe real catalogs', () => {
+  const mapStores = onfoot.getStores();
+  const mapDistricts = new Set(mapStores.map((store) => city.getDistrictAt(store.x, store.z).name));
+  assert.equal(mapDistricts.size, city.DISTRICTS.length);
+  city.DISTRICTS.forEach((district) => {
+    assert.ok(mapStores.some((store) => store.procedural && city.getDistrictAt(store.x, store.z).name === district.name), district.name);
+  });
+  const coveredDistricts = new Set();
+  city.DISTRICTS.forEach((district) => {
+    const state = logic.createState('comet', 'free-roam');
+    city.createCityState(state, {
+      x: (district.minX + district.maxX) / 2,
+      z: (district.minZ + district.maxZ) / 2,
+      heading: 0,
+      worldSize: city.CITY_SIZE
+    });
+    const stores = onfoot.getStores(state).filter((store) => store.procedural);
+    assert.ok(stores.length > 0, `no streamed stores in ${district.name}`);
+    stores.forEach((store) => {
+      assert.equal(city.isRoadAt(store.x, store.z), false, store.id);
+      assert.equal(city.isSidewalkAt(store.x, store.z), true, store.id);
+      assert.equal(city.collidesWithBuilding(store.x, store.z), false, store.id);
+      assert.ok(onfoot.getStoreItems(store.type).length > 0, store.type);
+      coveredDistricts.add(store.district);
+    });
+    const repeated = onfoot.getStores(state).filter((store) => store.procedural).map((store) => store.id);
+    assert.deepEqual(repeated, stores.map((store) => store.id));
+  });
+  assert.equal(coveredDistricts.size, city.DISTRICTS.length);
+});
+
+test('streamed stores follow travel and remain interactable', () => {
+  const state = footState();
+  const initialStores = onfoot.getStores(state).filter((store) => store.procedural);
+  assert.ok(initialStores.length > 0);
+  const target = initialStores[0];
+  state.player.x = target.x;
+  state.player.z = target.z;
+  state.city.x = target.x;
+  state.city.z = target.z;
+  assert.equal(onfoot.getNearbyStore(state).id, target.id);
+  const initialIds = initialStores.map((store) => store.id);
+  state.city.x += city.BLOCK_SIZE;
+  state.city.z += city.BLOCK_SIZE;
+  state.player.x = state.city.x;
+  state.player.z = state.city.z;
+  const nextIds = onfoot.getStores(state).filter((store) => store.procedural).map((store) => store.id);
+  assert.notDeepEqual(nextIds, initialIds);
+  assert.ok(nextIds.some((id) => !initialIds.includes(id)));
+});
