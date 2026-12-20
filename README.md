@@ -14,7 +14,7 @@ Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**
 
 ## Graphics
 
-The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, weather-aware fog, tone mapping, detailed procedural vehicle and city geometry, round procedural wheels, contact shadows, road wear, puddles, and rain particles. The jet supports takeoff, climb, descent, landing, and visible landing gear. The software fallback includes additional vehicle detail, contact shadows, and specular shading. This is a focused realism upgrade, not a full photorealistic AAA engine; reflection probes, shadow maps, ambient occlusion, and high-resolution texture assets remain future work.
+The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, weather-aware fog, tone mapping, detailed procedural vehicle and city geometry, round procedural wheels, contact shadows, road wear, puddles, and animated 3D rain with ground splashes. The jet supports takeoff, climb, descent, landing, and visible landing gear. The software fallback includes additional vehicle detail, contact shadows, specular shading, and matching 3D rain. This is a focused realism upgrade, not a full photorealistic AAA engine; reflection probes, shadow maps, ambient occlusion, and high-resolution texture assets remain future work.
 
 ## Game modes
 
@@ -55,10 +55,10 @@ Touch controls appear on touch devices and small screens.
 
 ## Tests
 
-The physics, modes, customization, progression, garage, unlock, and open-world city tests use Node's built-in test runner:
+The physics, modes, customization, progression, garage, unlock, open-world city, and 3D rain tests use Node's built-in test runner:
 
 ```bash
-node --test tests/logic.test.js tests/city.test.js tests/graphics.test.js tests/jet-rendering.test.js
+node --test tests/logic.test.js tests/city.test.js tests/graphics.test.js tests/jet-rendering.test.js tests/rain.test.js
 ```
 
 See `ROADMAP.md` for the current architecture and later development phases.

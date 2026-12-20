@@ -1,4 +1,6 @@
 (() => {
+  const Rain = typeof require === 'function' ? require('./rain.js') : globalThis.RainEngine;
+
   function create(canvas, logic) {
     const gl = canvas.getContext('webgl', { antialias: true }) || canvas.getContext('experimental-webgl');
     if (!gl) return null;
@@ -299,7 +301,7 @@
       return data;
     }
 
-    function buildWorldMesh(state) {
+    function buildWorldMesh(state, time = 0) {
       const data = emptyData();
       const progress = state.progress;
       const city = state.mode === 'free-roam';
@@ -402,12 +404,8 @@
         addBox(data, [x, 3.1, checkpoint], [halfRoad * 2 + 1.2, 0.35, 0.5], cyan);
       }
       if (state.weather === 'rain') {
-        for (let index = 0; index < 60; index += 1) {
-          const rainX = Math.sin(index * 12.9898) * 18;
-          const rainZ = progress - 20 + (index * 17) % 220;
-          const rainY = (index * 1.37 + progress * 0.2) % 10;
-          addBox(data, [rainX, rainY, rainZ], [0.025, 0.8, 0.025], [0.35, 0.5, 0.65]);
-        }
+        const rainX = (city ? 0 : -logic.curveAt(progress)) - state.lateral;
+        Rain.addRain(data, { x: rainX, y: state.altitude || 0, z: progress }, time, addBox, addQuad);
       }
       return data;
     }
@@ -542,7 +540,7 @@
       }
       const cityEngine = window.CityEngine;
       const cityCamera = state.city && cityEngine ? cityEngine.getCamera(state, cameraMode, now) : null;
-      updateMesh(worldMesh, cityCamera ? cityEngine.buildWorldMesh(state) : buildWorldMesh(state));
+      updateMesh(worldMesh, cityCamera ? cityEngine.buildWorldMesh(state, now / 1000) : buildWorldMesh(state, now / 1000));
       const carX = cityCamera ? cityCamera.carX : (state.mode === 'free-roam' ? 0 : -logic.curveAt(state.progress)) - state.lateral;
       const carZ = cityCamera ? cityCamera.carZ : state.progress;
       const altitude = state.altitude || 0;

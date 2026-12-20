@@ -7,7 +7,9 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   const CareerData = root.CareerData || (typeof require === 'function' ? require('./career.js') : null);
+  const Rain = root.RainEngine || (typeof require === 'function' ? require('./rain.js') : null);
   if (!CareerData) throw new Error('Career data failed to load');
+  if (!Rain) throw new Error('Rain data failed to load');
 
   const CITY_SIZE = 10000;
   const BLOCK_SIZE = 500;
@@ -601,7 +603,7 @@
     return city.timeOfDay === 'night' || city.timeOfDay === 'sunset';
   }
 
-  function buildWorldMesh(state) {
+  function buildWorldMesh(state, time = 0) {
     const data = emptyData();
     const city = state.city;
     if (!city) return data;
@@ -682,12 +684,7 @@
         if (!isRoadAt(puddleX, puddleZ)) continue;
         addQuad(data, [puddleX - 3, 0.05, puddleZ - 1.5], [puddleX + 3, 0.05, puddleZ - 1.5], [puddleX + 3, 0.05, puddleZ + 1.5], [puddleX - 3, 0.05, puddleZ + 1.5], [0.08, 0.12, 0.16]);
       }
-      for (let index = 0; index < 70; index += 1) {
-        const rainX = city.x + (hash(index, 47, 53) - 0.5) * VIEW_DISTANCE * 1.7;
-        const rainZ = city.z + (hash(index, 53, 54) - 0.5) * VIEW_DISTANCE * 1.7;
-        const rainY = (hash(index, 59, 55) * 12 + city.elapsed * 14) % 12;
-        addBox(data, [rainX, rainY, rainZ], [0.025, 0.9, 0.025], [0.35, 0.5, 0.65]);
-      }
+      Rain.addRain(data, { x: city.x, y: state.altitude || 0, z: city.z }, time, addBox, addQuad);
     }
     return data;
   }

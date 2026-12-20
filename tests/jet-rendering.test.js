@@ -55,6 +55,29 @@ function createWebGLMock() {
   return { gl, draws, uniforms };
 }
 
+test('WebGL road rain adds animated 3D geometry', () => {
+  global.window = globalThis;
+  require('../renderer.js');
+  const { gl, draws } = createWebGLMock();
+  const canvas = { width: 960, height: 600, getContext: (type) => type === 'webgl' ? gl : null };
+  const renderer = window.EngineRenderer.create(canvas, logic);
+  const state = logic.createState('comet', 'time-trial');
+  state.timeOfDay = 'day';
+  state.weather = 'rain';
+  renderer.render(state, {}, 0, 0);
+  const firstWorld = draws[0];
+  const rainVertexCount = firstWorld.count;
+  const firstPositions = firstWorld.position;
+  draws.length = 0;
+  renderer.render(state, {}, 0, 1000);
+  const laterWorld = draws[0];
+  assert.notDeepEqual(firstPositions, laterWorld.position);
+  draws.length = 0;
+  state.weather = 'clear';
+  renderer.render(state, {}, 0, 0);
+  assert.ok(rainVertexCount > draws[0].count);
+});
+
 test('jet landing gear stays in the mesh and its shadow stays on the ground', () => {
   global.window = globalThis;
   require('../renderer.js');

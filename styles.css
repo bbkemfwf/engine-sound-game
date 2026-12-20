@@ -511,12 +511,6 @@ kbd {
   position: relative;
 }
 
-.game-shell.weather-rain .weather-overlay {
-  background-image: repeating-linear-gradient(105deg, transparent 0 18px, rgba(255, 255, 255, 0.18) 19px 20px, transparent 21px 40px);
-  background-size: 200% 200%;
-  animation: rain 0.7s linear infinite;
-}
-
 .game-shell.weather-fog .weather-overlay {
   background-color: rgba(200, 210, 220, 0.28);
 }
@@ -527,15 +521,6 @@ kbd {
 
 .game-shell.time-sunset .weather-overlay {
   background-color: rgba(255, 100, 40, 0.16);
-}
-
-@keyframes rain {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: 0 200px;
-  }
 }
 
 .career-panel {

@@ -1,4 +1,6 @@
 (() => {
+  const Rain = typeof require === 'function' ? require('./rain.js') : globalThis.RainEngine;
+
   function create(canvas, logic) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
@@ -166,7 +168,7 @@
       return data;
     }
 
-    function buildWorldMesh(state) {
+    function buildWorldMesh(state, time = 0) {
       const data = emptyData();
       const progress = state.progress;
       const city = state.mode === 'free-roam';
@@ -269,12 +271,8 @@
         addBox(data, [x, 3.1, checkpoint], [halfRoad * 2 + 1.2, 0.35, 0.5], cyan);
       }
       if (state.weather === 'rain') {
-        for (let index = 0; index < 60; index += 1) {
-          const rainX = Math.sin(index * 12.9898) * 18;
-          const rainZ = progress - 20 + (index * 17) % 220;
-          const rainY = (index * 1.37 + progress * 0.2) % 10;
-          addBox(data, [rainX, rainY, rainZ], [0.025, 0.8, 0.025], [0.35, 0.5, 0.65]);
-        }
+        const rainX = (city ? 0 : -logic.curveAt(progress)) - state.lateral;
+        Rain.addRain(data, { x: rainX, y: state.altitude || 0, z: progress }, time, addBox, addQuad);
       }
       return data;
     }
@@ -498,7 +496,7 @@
       const fov = cityCamera ? cityCamera.fov : cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
       const projection = perspective(fov, canvas.width / canvas.height, 0.1, 350);
       const triangles = [];
-      collectTriangles(cityCamera ? cityEngine.buildWorldMesh(state) : buildWorldMesh(state), identity, view, projection, triangles);
+      collectTriangles(cityCamera ? cityEngine.buildWorldMesh(state, now / 1000) : buildWorldMesh(state, now / 1000), identity, view, projection, triangles);
       if (car.type === 'jet') {
         collectTriangles(buildShadowMesh(car), carModel(carX, 0, carZ, angle), view, projection, triangles);
       }

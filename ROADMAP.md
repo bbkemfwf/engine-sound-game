@@ -38,7 +38,7 @@ Implemented in this branch:
 ## Graphics foundation
 
 - PBR-inspired WebGL lighting with specular highlights, Fresnel reflections, procedural surface variation, weather-aware fog, and tone mapping.
-- Detailed procedural vehicle parts, architectural details, contact shadows, road wear, puddles, and rain particles in city and road modes.
+- Detailed procedural vehicle parts, architectural details, contact shadows, road wear, puddles, and animated 3D rain with ground splashes in city and road modes.
 - Software-renderer specular shading and matching geometry improvements.
 - Reflection probes, shadow maps, ambient occlusion, and high-resolution texture assets remain later work.
 

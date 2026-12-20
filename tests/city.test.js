@@ -110,14 +110,16 @@ test('the streamed city mesh is finite and bounded', () => {
   mesh.positions.forEach((value) => assert.ok(Number.isFinite(value)));
 });
 
-test('rain adds puddles and animated rain particles', () => {
+test('rain adds puddles and animated 3D rain particles', () => {
   const state = logic.createState('comet', 'free-roam');
   city.createCityState(state);
   state.weather = 'clear';
-  const clearMesh = city.buildWorldMesh(state);
+  const clearMesh = city.buildWorldMesh(state, 1);
   state.weather = 'rain';
-  const rainMesh = city.buildWorldMesh(state);
+  const rainMesh = city.buildWorldMesh(state, 1);
+  const laterRainMesh = city.buildWorldMesh(state, 2);
   assert.ok(rainMesh.positions.length > clearMesh.positions.length);
+  assert.notDeepEqual(rainMesh.positions, laterRainMesh.positions);
   rainMesh.positions.forEach((value) => assert.ok(Number.isFinite(value)));
 });
 
