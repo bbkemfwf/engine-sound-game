@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const logic = require('../logic.js');
+const { MATERIALS } = require('../materials.js');
 
 function createWebGLMock() {
   const draws = [];
@@ -20,6 +21,9 @@ function createWebGLMock() {
     TRIANGLES: 8,
     DEPTH_TEST: 9,
     CULL_FACE: 10,
+    BLEND: 11,
+    SRC_ALPHA: 12,
+    ONE_MINUS_SRC_ALPHA: 13,
     COLOR_BUFFER_BIT: 1,
     DEPTH_BUFFER_BIT: 2,
     createShader: () => ({}),
@@ -41,7 +45,7 @@ function createWebGLMock() {
     enableVertexAttribArray() {},
     vertexAttribPointer: (name) => { attributes.set(name, boundBuffer.id); },
     drawArrays: (mode, first, count) => {
-      draws.push({ count, position: buffers.get(attributes.get('aPosition')), model: uniforms.get('uModel') });
+      draws.push({ count, position: buffers.get(attributes.get('aPosition')), material: buffers.get(attributes.get('aMaterial')), model: uniforms.get('uModel') });
     },
     viewport() {},
     clearColor() {},
@@ -49,8 +53,11 @@ function createWebGLMock() {
     enable() {},
     disable() {},
     uniformMatrix4fv: (location, transpose, value) => { uniforms.set(location.name, Array.from(value)); },
-    uniform3fv() {},
-    uniform1f() {}
+    uniform3fv: (location, value) => { uniforms.set(location.name, Array.from(value)); },
+    uniform2fv: (location, value) => { uniforms.set(location.name, Array.from(value)); },
+    uniform1f() {},
+    blendFunc() {},
+    depthMask() {}
   };
   return { gl, draws, uniforms };
 }
@@ -93,6 +100,9 @@ test('jet landing gear stays in the mesh and its shadow stays on the ground', ()
   const shadow = draws.find((draw) => draw.count === 60);
   const retractedCar = draws[draws.length - 1];
   assert.ok(shadow);
+  assert.ok(shadow.material.every((material) => material === MATERIALS.SHADOW));
+  assert.ok(retractedCar.material.includes(MATERIALS.PAINT_METALLIC));
+  assert.ok(retractedCar.material.includes(MATERIALS.GLASS));
   assert.equal(shadow.model[13], 0);
   assert.equal(retractedCar.model[13], 5);
   for (let index = 1; index < shadow.position.length; index += 3) {
@@ -115,6 +125,8 @@ test('jet landing gear stays in the mesh and its shadow stays on the ground', ()
   assert.equal(highCar.model[13], 80);
   const view = uniforms.get('uView');
   const projection = uniforms.get('uProjection');
+  const lightDirection = uniforms.get('uLightDirection');
+  assert.ok(Math.abs(Math.hypot(...lightDirection) - 1) < 0.000001);
   const transform = (matrix, point) => [
     matrix[0] * point[0] + matrix[4] * point[1] + matrix[8] * point[2] + matrix[12],
     matrix[1] * point[0] + matrix[5] * point[1] + matrix[9] * point[2] + matrix[13],

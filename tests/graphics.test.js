@@ -2,6 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const logic = require('../logic.js');
 const city = require('../city.js');
+const { MATERIALS } = require('../materials.js');
+const VehicleMesh = require('../vehicle-mesh.js');
+const GameLighting = require('../lighting.js');
 
 function createContext() {
   const gradient = { addColorStop() {} };
@@ -18,6 +21,19 @@ function createContext() {
   };
   return context;
 }
+
+test('shared vehicle meshes carry material IDs and lighting directions stay normalized', () => {
+  const car = logic.getCar('comet');
+  const data = VehicleMesh.build(car, logic.createCustomization(), logic.createState(car.id, 'free-roam'), logic);
+  assert.equal(data.materials.length, data.positions.length / 3);
+  assert.ok(data.materials.includes(MATERIALS.PAINT_METALLIC));
+  assert.ok(data.materials.includes(MATERIALS.RUBBER));
+  assert.ok(data.materials.includes(MATERIALS.GLASS));
+  for (const timeOfDay of ['day', 'sunset', 'night']) {
+    const lighting = GameLighting.getLighting({ timeOfDay, weather: 'clear' });
+    assert.ok(Math.abs(Math.hypot(...lighting.direction) - 1) < 0.000001);
+  }
+});
 
 test('software renderer draws detailed city rain and road scenes', () => {
   global.window = globalThis;

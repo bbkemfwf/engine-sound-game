@@ -1,11 +1,14 @@
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   } else {
     root.RainEngine = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  const Materials = root.GameMaterials || (typeof require === 'function' ? require('./materials.js') : null);
+  if (!Materials) throw new Error('Materials failed to load');
+  const M = Materials.MATERIALS;
   const DROP_COUNT = 120;
   const SPLASH_COUNT = 28;
 
@@ -33,7 +36,7 @@
       const z = centerZ + Math.sin(angle) * radius;
       const y = baseY + positiveModulo(hash(index, 5) * 18 - elapsed * speed, 18);
       const shade = 0.45 + hash(index, 6) * 0.25;
-      addBox(data, [x, y + length / 2, z], [0.035, length, 0.035], [shade * 0.65, shade * 0.8, shade]);
+      addBox(data, [x, y + length / 2, z], [0.035, length, 0.035], [shade * 0.65, shade * 0.8, shade], M.RAIN_DROP);
     }
     for (let index = 0; index < SPLASH_COUNT; index += 1) {
       const angle = hash(index, 11) * Math.PI * 2;
@@ -44,7 +47,7 @@
       const size = 0.12 + phase * 0.65;
       const fade = 1 - phase;
       const color = [0.12 + fade * 0.25, 0.2 + fade * 0.35, 0.3 + fade * 0.45];
-      addQuad(data, [x - size, 0.065, z], [x, 0.065, z - size], [x + size, 0.065, z], [x, 0.065, z + size], color);
+      addQuad(data, [x - size, 0.065, z], [x, 0.065, z - size], [x + size, 0.065, z], [x, 0.065, z + size], color, M.RAIN_SPLASH);
     }
   }
 

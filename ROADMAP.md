@@ -4,6 +4,9 @@
 
 - `logic.js`: vehicle stats, customization, progression, physics, and game-mode rules.
 - `city.js`: coordinate-based open-world physics, 12 districts, road grid, streamed procedural scenery, pedestrians, traffic, discoveries, and city cameras.
+- `materials.js` and `geometry.js`: shared material IDs and mesh primitives for both renderers.
+- `vehicle-mesh.js` and `road-mesh.js`: shared detailed procedural vehicle and environment geometry.
+- `lighting.js`: shared day, sunset, night, rain, and fog lighting values.
 - `renderer.js`: WebGL 3D renderer.
 - `software-renderer.js`: Canvas 2D software 3D renderer for browsers without WebGL.
 - `game.js`: input, UI, audio, persistence, and game-loop coordination.
@@ -44,7 +47,7 @@ Implemented in this branch:
 
 ## Phase 2 — Environment and renderer expansion
 
-- Share geometry and matrix utilities between renderers to reduce duplication.
+- Share remaining matrix and level-of-detail utilities between renderers to reduce duplication.
 - Replace procedural body plans with hand-crafted high-detail models for featured vehicles.
 - Add connected open-world districts, AI highway traffic, traffic lights, and a minimap.
 - Add drag championships, detailed cockpits, garage empire themes, world events, and advanced damage visuals.
