@@ -200,7 +200,7 @@
   function saveProfile() {
     try {
       if (state && state.city) {
-        profile.cityPosition = { x: state.city.x, z: state.city.z, heading: state.city.heading };
+        profile.cityPosition = { x: state.city.x, z: state.city.z, heading: state.city.heading, worldSize: window.CityEngine.CITY_SIZE };
       }
       window.localStorage.setItem('engine-profile', JSON.stringify(profile));
       return true;
@@ -627,7 +627,8 @@
     const citySize = window.CityEngine.CITY_SIZE;
     context.strokeStyle = '#475569';
     context.lineWidth = 1;
-    for (let position = 0; position <= citySize; position += window.CityEngine.BLOCK_SIZE) {
+    const gridStep = Math.max(window.CityEngine.BLOCK_SIZE, citySize / 100);
+    for (let position = 0; position <= citySize; position += gridStep) {
       const coordinate = (position / citySize) * size;
       context.beginPath();
       context.moveTo(coordinate, 0);

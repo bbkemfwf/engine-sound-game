@@ -255,17 +255,114 @@
     return hashId(car.id) % 3 === 0 ? 'fwd' : hashId(car.id) % 3 === 1 ? 'rwd' : 'awd';
   }
 
+  const REFERENCE_ZERO_TO_100 = {
+    'bugatti-chiron': 2.4,
+    'bugatti-bolide': 2.2,
+    'tesla-model-s-plaid': 2.1,
+    'nissan-gtr-r35': 2.7,
+    'lamborghini-temerario': 2.7,
+    'ferrari-296-gtb': 2.9,
+    'mclaren-artura': 3.0,
+    'tesla-model-3-performance': 3.1,
+    'porsche-taycan-turbo-s': 2.8,
+    'hyundai-ioniq-5-n': 3.4,
+    'audi-rs3': 3.8,
+    'aston-db12': 3.6,
+    'bmw-8-gran-coupe': 3.8,
+    'range-rover-sport': 3.8,
+    'alfa-giulia-quadrifoglio': 3.9,
+    'alfa-stelvio-quadrifoglio': 3.8,
+    'mercedes-c63': 3.4,
+    'mercedes-amg-gt': 2.8,
+    'porsche-panamera': 3.2,
+    'bentley-continental-gt': 3.2,
+    'bentley-bentayga-speed': 3.6,
+    'genesis-gv60': 3.4
+  };
+  const BASE_ZERO_TO_100 = {
+    comet: 5.8,
+    nightfox: 5.4,
+    'blue-comet': 5.6,
+    'green-machine': 6.8,
+    'silver-arrow': 3.8,
+    'red-rocket': 5.2,
+    sunburst: 6.1,
+    'cyan-blade': 4.9,
+    'pink-pulse': 7.4,
+    'fighter-jet': 3
+  };
+  const CLASS_ACCELERATION = {
+    hypercar: [2.2, 5.5],
+    supercar: [3.2, 7],
+    jdm: [4.5, 9],
+    muscle: [4.2, 7.5],
+    luxury: [5.5, 10],
+    'hot-hatch': [6.5, 12],
+    suv: [5, 10]
+  };
+  const CLASS_TOP_SPEED = {
+    hypercar: [300, 400],
+    supercar: [250, 340],
+    jdm: [210, 280],
+    muscle: [230, 300],
+    luxury: [220, 300],
+    'hot-hatch': [200, 260],
+    suv: [180, 290]
+  };
+
+  function clampValue(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function performanceFor(car, index) {
+    const variation = (hashId(car.id) % 100) / 100;
+    const accelerationRange = CLASS_ACCELERATION[car.class] || CLASS_ACCELERATION.supercar;
+    const accelerationBase = (accelerationRange[0] + accelerationRange[1]) / 2;
+    const accelerationEstimate = accelerationBase + (variation - 0.5) * (accelerationRange[1] - accelerationRange[0]) + (car.acceleration - 20) * 0.12 + (car.weight - 1500) / 1500 * 0.35 + (index % 5) * 0.06;
+    const zeroTo100 = REFERENCE_ZERO_TO_100[car.id] || BASE_ZERO_TO_100[car.id] || Math.round(clampValue(accelerationEstimate, 1.8, 15) * 10) / 10;
+    const topSpeedRange = CLASS_TOP_SPEED[car.class] || CLASS_TOP_SPEED.supercar;
+    const topSpeedEstimate = (topSpeedRange[0] + topSpeedRange[1]) / 2 + (car.maxSpeed - 150) * 0.8 + (variation - 0.5) * 30;
+    const topSpeedKmh = car.type === 'jet' ? Math.round(car.maxSpeed * 3.6) : Math.round(clampValue(topSpeedEstimate, topSpeedRange[0], topSpeedRange[1]));
+    return { zeroTo100, topSpeedKmh, accelerationSource: REFERENCE_ZERO_TO_100[car.id] ? 'reference' : BASE_ZERO_TO_100[car.id] ? 'base' : 'estimate' };
+  }
+
   const VEHICLES = [
     ...BASE_VEHICLES.slice(0, -1),
     ...ADDITIONAL_VEHICLES,
     ...EXPANSION_VEHICLES,
     BASE_VEHICLES[BASE_VEHICLES.length - 1]
-  ].map((car, index) => ({
-    ...car,
-    drivetrain: drivetrainFor(car),
-    handlingTrim: 0.9 + (hashId(car.id) % 121) / 1000,
-    model: createModel(car, index)
-  }));
+  ].map((car, index) => {
+    const performance = performanceFor(car, index);
+    return {
+      ...car,
+      maxSpeed: performance.topSpeedKmh / 3.6,
+      topSpeedKmh: performance.topSpeedKmh,
+      zeroTo100: performance.zeroTo100,
+      accelerationSource: performance.accelerationSource,
+      acceleration: (100 / 3.6) / performance.zeroTo100,
+      drivetrain: drivetrainFor(car),
+      handlingTrim: 0.9 + (hashId(car.id) % 121) / 1000,
+      model: createModel(car, index)
+    };
+  });
+
+  const reservedAcceleration = new Set([...Object.values(REFERENCE_ZERO_TO_100), ...Object.values(BASE_ZERO_TO_100)]);
+  const estimatedAcceleration = new Set();
+  VEHICLES.forEach((car) => {
+    if (car.accelerationSource === 'estimate') {
+      while (reservedAcceleration.has(car.zeroTo100) || estimatedAcceleration.has(car.zeroTo100)) car.zeroTo100 = Math.round((car.zeroTo100 + 0.05) * 100) / 100;
+      estimatedAcceleration.add(car.zeroTo100);
+    }
+  });
+  const assignedAcceleration = new Set();
+  VEHICLES.forEach((car) => {
+    while (assignedAcceleration.has(car.zeroTo100)) {
+      car.zeroTo100 = Math.round((car.zeroTo100 + 0.05) * 100) / 100;
+      car.accelerationSource = 'estimate';
+    }
+    assignedAcceleration.add(car.zeroTo100);
+    car.acceleration = (100 / 3.6) / car.zeroTo100;
+  });
 
   return { VEHICLES, MODEL_PRESETS, SOUND_PROFILES, createModel };
 });

@@ -7,6 +7,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   const GEAR_MAX_SPEEDS = [0, 12, 22, 34, 48, 64, 82];
+  const ZERO_TO_100_SPEED = 100 / 3.6;
   const ROAD_HALF_WIDTH = 9;
   const CHECKPOINT_INTERVAL = 500;
   const MODES = ['free-roam', 'time-trial', 'drift-challenge', 'speed-challenge', 'checkpoint-race', 'drag-race'];
@@ -74,9 +75,12 @@
     const suspension = customization.suspension || 0;
     const tyres = customization.tyres || 0;
     const handlingTrim = car.handlingTrim || 1;
+    const zeroTo100 = (car.zeroTo100 || 6) / (1 + engine * 0.08);
     return {
       ...car,
       maxSpeed: car.maxSpeed * (1 + engine * 0.06),
+      topSpeedKmh: (car.topSpeedKmh || car.maxSpeed * 3.6) * (1 + engine * 0.06),
+      zeroTo100,
       acceleration: car.acceleration * (1 + engine * 0.08),
       brake: car.brake * (1 + brakes * 0.08),
       handling: car.handling * (1 + suspension * 0.04 + tyres * 0.03) * handlingTrim,
@@ -92,9 +96,14 @@
   }
 
   function driveForce(state, car, drivetrainTraction, speedRatio, fuelFactor = 1) {
-    const speedFade = clamp(1 - state.speed / Math.max(car.maxSpeed, 1), 0, 1);
-    const progressiveBoost = 1 + speedRatio * 0.25 + (state.throttleBoost || 0) * 0.55;
-    return car.acceleration * speedFade * drivetrainTraction * progressiveBoost * fuelFactor;
+    const targetTime = clamp(car.zeroTo100 || ZERO_TO_100_SPEED / Math.max(car.acceleration, 0.1), 1, 30);
+    const targetAcceleration = ZERO_TO_100_SPEED / targetTime;
+    const speed = Math.max(0, state.speed);
+    const speedFade = speed <= ZERO_TO_100_SPEED ? 1 : clamp(1 - (speed - ZERO_TO_100_SPEED) / Math.max(1, car.maxSpeed - ZERO_TO_100_SPEED), 0, 1);
+    const launchCompensation = 0.25 + speed * 0.015;
+    const progressiveBoost = speed <= ZERO_TO_100_SPEED ? 1 : 1 + speedRatio * 0.25 + (state.throttleBoost || 0) * 0.55;
+    const launchTraction = speed <= ZERO_TO_100_SPEED ? 1 : drivetrainTraction;
+    return (targetAcceleration + launchCompensation) * speedFade * launchTraction * progressiveBoost * fuelFactor;
   }
 
   function purchaseUpgrade(profile, type) {
@@ -202,6 +211,7 @@
       rewardClaimed: false,
       driftScore: 0,
       drifting: false,
+      driftSlip: 0,
       damage: 0,
       suspension: 0,
       wheelRotation: 0,
@@ -324,6 +334,8 @@
     const targetPitch = (input.brake ? -0.055 : input.throttle ? 0.035 : 0) * speedRatio;
     state.bodyRoll += (targetRoll - state.bodyRoll) * Math.min(1, step * 5);
     state.bodyPitch += (targetPitch - state.bodyPitch) * Math.min(1, step * 5);
+    const targetDriftSlip = state.drifting ? -steer * clamp(Math.abs(state.speed) / 20, 0, 1) : 0;
+    state.driftSlip += (targetDriftSlip - state.driftSlip) * Math.min(1, step * 6);
     state.brakeLights = Boolean(input.brake && state.speed > 0.2);
     state.reverseLights = state.speed < -0.2;
     state.indicator = steer;
@@ -372,7 +384,7 @@
       acceleration -= brakeForce;
     }
     if (handbrake) acceleration -= state.speed * 0.35;
-    state.speed = clamp(state.speed + acceleration * step, -car.maxSpeed * 0.25, car.maxSpeed);
+    state.speed = clamp(state.speed + acceleration * step, 0, car.maxSpeed);
     updateFlight(state, input, step, car);
     const airborne = car.type === 'jet' && state.altitude > 2;
     const flightHeading = airborne && Number.isFinite(state.flightHeading) ? state.flightHeading : 0;
@@ -389,7 +401,7 @@
     if (drivetrain === 'rwd') steeringGrip *= 1 + throttle * speedRatio * 0.1;
     if (drivetrain === 'awd') steeringGrip *= 1.03;
     if (!airborne) state.lateralVelocity += steer * steeringDirection * (3 + Math.abs(state.speed) * 0.07) * car.handling * steeringGrip * step / (1 + Math.abs(state.speed) * 0.01);
-    if (!airborne && drivetrain === 'rwd' && throttle && steer) state.lateralVelocity += steer * speedRatio * car.drift * 0.8 * step;
+    if (!airborne && handbrake && steer && Math.abs(state.speed) > 10) state.lateralVelocity += steer * speedRatio * (car.drift || 0.5) * 1.1 * step;
     state.lateralVelocity -= curveForce;
     state.lateralVelocity *= Math.pow(handbrake ? 0.35 : drivetrain === 'awd' ? 0.1 : 0.12, step);
     state.lateral += (state.lateralVelocity + (airborne ? state.flightStrafe : 0)) * step;

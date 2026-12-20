@@ -154,15 +154,15 @@ test('free roam city driving does not apply highway curve force', () => {
   assert.equal(state.lateral, 0);
 });
 
-test('brake reverses the car and displays reverse gear', () => {
+test('brake at standstill stays stopped without reverse gear', () => {
   const state = logic.createState('comet', 'free-roam');
   for (let frame = 0; frame < 120; frame += 1) {
     logic.updateState(state, { brake: true }, 1 / 60);
   }
-  assert.ok(state.speed < 0);
-  assert.equal(state.gear, -1);
-  assert.ok(state.progress < 0);
-  assert.ok(state.rpm > 900);
+  assert.equal(state.speed, 0);
+  assert.equal(state.gear, 0);
+  assert.equal(state.progress, 0);
+  assert.equal(state.reverseLights, false);
 });
 
 test('jet takes off, climbs, and lands with landing gear', () => {

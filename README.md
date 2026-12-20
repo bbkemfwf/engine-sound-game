@@ -10,7 +10,7 @@ Open `index.html` in a modern browser, or serve the folder locally:
 python3 -m http.server 8000
 ```
 
-Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City now uses a coordinate-based 1000 × 1000 metre world with 12 connected districts, a connected road grid, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, and coordinate-based discoveries. Audio starts after a user interaction, as required by browser autoplay rules.
+Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City now uses a coordinate-based 100000 × 100000 metre world with 12 connected districts, a connected road grid, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, and coordinate-based discoveries. Audio starts after a user interaction, as required by browser autoplay rules.
 
 ## Graphics
 
@@ -26,13 +26,15 @@ The WebGL path now uses specular highlights, view-dependent reflections, procedu
 
 ## City activities and landmarks
 
-The activity menu includes Street Race, Highway Race, Drift Competition, Police Pursuit, Delivery Mission, Taxi Mission, Driving School, and Collection Challenge. Objectives have real timers, checkpoints, distance/speed/drift tasks, rewards, and one-time completion handling. The city also includes petrol stations with fuel use/refuelling, dealership discounts, parking toggles, enterable building interiors, tunnels, a bridge, a roundabout, highway signage, police patrols, parked cars, and recoverable road incidents. AI traffic uses varied catalogue vehicle models at 1:1 scale, including cars from your garage, and traffic contact stops the player. Press **E** or **Interact** near a landmark.
+The activity menu includes Street Race, Highway Race, Drift Competition, Police Pursuit, Delivery Mission, Taxi Mission, Driving School, and Collection Challenge. Objectives have real timers, checkpoints, distance/speed/drift tasks, rewards, and one-time completion handling. The city also includes petrol stations with fuel use/refuelling, dealership discounts, parking toggles, enterable building interiors, tunnels, a bridge, a roundabout, highway signage, police patrols, parked cars, and recoverable road incidents. AI traffic uses varied catalogue vehicle models at 1:1 scale, including cars from your garage, with detailed nearby models and lightweight distant LOD. Traffic contact stops the player, and generated building footprints are kept off roads. Press **E** or **Interact** near a landmark.
 
 Checkpoints award 100 points and can extend time in timed modes. Rain reduces grip. Sunset, night, rain, and fog change the presentation.
 
 ## Garage and progression
 
 The garage contains 154 vehicles across hypercars, supercars, JDM, muscle, luxury, hot-hatch, and SUV classes, plus the fighter jet. Each entry has a procedural real-world-inspired body plan, performance stats, price, drivetrain, handling trim, and engine sound profile. Body, grille, headlight, taillight, wheel, and number-plate variations are generated from vehicle-specific design data; these are not licensed scan meshes. Cosmetic options for paint, metallic/gloss/pearlescent/matte finishes, rims, tint, livery, interior, body kit, and spoiler are free and visibly change the vehicle. Engine, brake, suspension, tyre, and exhaust upgrades cost money and improve performance or presentation. Regular vehicles can be purchased with race money; dealerships provide a 10% discount, and the fighter jet costs 1,000 checkpoint points.
+
+Each vehicle has a distinct 0–100 km/h target and a realistic top-speed estimate. Reference figures from [TimeTo100](https://timeto100.com/) are marked `reference`; other targets are estimates, not verified research for every variant. Hold **Space** and steer to drift with visible rear-wheel slip. Braking at standstill stops the car without reverse.
 
 Races award money and XP. Money, XP, driver level, points, unlocks, and customization are saved in your browser profile. The fighter jet costs 1,000 checkpoint points. **Owner unlock** remains a local cheat that unlocks everything on this device and is not GitHub authentication.
 
@@ -45,7 +47,7 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 ## Controls
 
 - **W / Up arrow:** throttle; descend while flying the jet
-- **S / Down arrow:** brake; hold at standstill to reverse, or ascend while flying the jet
+- **S / Down arrow:** brake to a stop; ascend while flying the jet
 - **A / D or Left / Right arrows:** steer; turn the whole jet and its nose while flying
 - **Space:** handbrake and drift; alternate jet ascent
 - **F:** toggle jet flight and landing gear

@@ -4,6 +4,7 @@ const logic = require('../logic.js');
 const city = require('../city.js');
 const Activities = require('../activities.js');
 const Landmarks = require('../landmarks.js');
+const VehicleMesh = require('../vehicle-mesh.js');
 
 test('wheel steering follows turn direction and rotation matches wheel radius', () => {
   const car = logic.getCar('comet');
@@ -24,10 +25,10 @@ test('sustained throttle builds a stronger progressive drive force', () => {
   const car = logic.customizationStats(logic.getCar('comet'), logic.createCustomization());
   const normal = logic.createState('comet', 'free-roam');
   const boosted = logic.createState('comet', 'free-roam');
-  normal.speed = 20;
-  boosted.speed = 20;
+  normal.speed = 40;
+  boosted.speed = 40;
   boosted.throttleBoost = 1;
-  const ratio = 20 / car.maxSpeed;
+  const ratio = 40 / car.maxSpeed;
   assert.ok(logic.driveForce(boosted, car, 1, ratio) > logic.driveForce(normal, car, 1, ratio));
   logic.updateThrottleBoost(normal, true, 1);
   assert.ok(normal.throttleBoost > 0);
@@ -55,10 +56,10 @@ test('AI traffic uses varied catalogue models at 1:1 scale', () => {
 
 test('traffic contact stops the player and applies damage once', () => {
   const state = logic.createState('comet', 'free-roam');
-  city.createCityState(state, { x: 900, z: 900, heading: 0 });
+  city.createCityState(state, { x: 90000, z: 90000, heading: 0 });
   const vehicle = state.city.traffic[0];
-  vehicle.x = 900;
-  vehicle.z = 900;
+  vehicle.x = 90000;
+  vehicle.z = 90000;
   vehicle.speed = 0;
   state.speed = 20;
   city.updateTraffic(state.city, state, 1 / 60);
@@ -89,14 +90,66 @@ test('jet steering yaws the aircraft and road-mode flight follows its heading', 
   assert.ok(roadState.flightHeading < 0);
 });
 
-test('the 1000 by 1000 world contains all locations and remaps legacy saves', () => {
-  assert.equal(city.CITY_SIZE, 1000);
+test('the 100000 by 100000 world contains all locations and remaps versioned saves', () => {
+  assert.equal(city.CITY_SIZE, 100000);
   for (const point of [...city.CITY_LOCATIONS, ...Landmarks.LANDMARKS, ...Activities.ACTIVITIES]) {
     assert.ok(point.x >= 0 && point.x <= city.CITY_SIZE, point.id);
     assert.ok(point.z >= 0 && point.z <= city.CITY_SIZE, point.id);
   }
   const state = logic.createState('comet', 'free-roam');
-  city.createCityState(state, { x: 5000, z: 2500, heading: 0 });
-  assert.equal(state.city.x, 500);
-  assert.equal(state.city.z, 250);
+  city.createCityState(state, { x: 500, z: 250, heading: 0, worldSize: 1000 });
+  assert.equal(state.city.x, 50000);
+  assert.equal(state.city.z, 25000);
+  const preserved = logic.createState('comet', 'free-roam');
+  city.createCityState(preserved, { x: 5000, z: 2500, heading: 0 });
+  assert.equal(preserved.city.x, 5000);
+  assert.equal(preserved.city.z, 2500);
+});
+
+test('every vehicle has a distinct acceleration target and simulated launches match it', () => {
+  assert.equal(new Set(logic.CARS.map((car) => car.zeroTo100)).size, logic.CARS.length);
+  for (const id of ['comet', 'bugatti-chiron', 'ford-fiesta-st']) {
+    const car = logic.getCar(id);
+    const state = logic.createState(id, 'free-roam');
+    let elapsed = 0;
+    while (state.speed < 100 / 3.6 && elapsed < 20) {
+      logic.updateState(state, { throttle: true }, 1 / 60);
+      elapsed += 1 / 60;
+    }
+    assert.ok(Math.abs(elapsed - car.zeroTo100) < 0.25, `${id}: ${elapsed} vs ${car.zeroTo100}`);
+    assert.ok(car.topSpeedKmh > 0);
+  }
+});
+
+test('handbrake drifting produces visible rear-wheel slip', () => {
+  const state = logic.createState('comet', 'free-roam');
+  state.speed = 30;
+  for (let frame = 0; frame < 30; frame += 1) logic.updateState(state, { handbrake: true, right: true }, 1 / 60);
+  assert.equal(state.drifting, true);
+  assert.ok(state.driftSlip < 0);
+  const car = logic.getCar(state.carId);
+  const still = logic.createState('comet', 'free-roam');
+  const sliding = logic.createState('comet', 'free-roam');
+  sliding.driftSlip = -1;
+  const stillMesh = VehicleMesh.build(car, still.customization, still, logic);
+  const slidingMesh = VehicleMesh.build(car, sliding.customization, sliding, logic);
+  assert.notDeepEqual(stillMesh.positions, slidingMesh.positions);
+  assert.ok(slidingMesh.positions.every(Number.isFinite));
+});
+
+test('generated building footprints stay off roads across the world', () => {
+  for (let blockX = 0; blockX <= 4; blockX += 1) {
+    for (let blockZ = 0; blockZ <= 4; blockZ += 1) {
+      const features = city.getBlockFeatures(blockX, blockZ);
+      for (const building of features.buildings) {
+        for (let xStep = 0; xStep <= 4; xStep += 1) {
+          for (let zStep = 0; zStep <= 4; zStep += 1) {
+            const x = building.x + (xStep / 4 - 0.5) * building.width;
+            const z = building.z + (zStep / 4 - 0.5) * building.depth;
+            assert.equal(city.isRoadAt(x, z), false, `${blockX}:${blockZ}`);
+          }
+        }
+      }
+    }
+  }
 });

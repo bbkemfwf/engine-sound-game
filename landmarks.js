@@ -6,7 +6,8 @@
     root.Landmarks = api;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  const LANDMARKS = [
+  const WORLD_SCALE = 100;
+  const BASE_LANDMARKS = [
     { id: 'petrol-old-town', name: 'Old Town Petrol', type: 'petrol', x: 100, z: 100, radius: 15 },
     { id: 'petrol-downtown', name: 'Downtown Fuel', type: 'petrol', x: 600, z: 200, radius: 15 },
     { id: 'petrol-waterfront', name: 'Waterfront Fuel', type: 'petrol', x: 900, z: 900, radius: 15 },
@@ -21,6 +22,12 @@
     { id: 'building-financial', name: 'Financial Lobby', type: 'building', x: 900, z: 200, radius: 16, enterable: true, interior: { x: 900, z: 200 } },
     { id: 'highway-exchange', name: 'Highway Exchange', type: 'highway', x: 900, z: 900, radius: 20 }
   ];
+  const LANDMARKS = BASE_LANDMARKS.map((landmark) => ({
+    ...landmark,
+    x: landmark.x * WORLD_SCALE,
+    z: landmark.z * WORLD_SCALE,
+    ...(landmark.interior ? { interior: { x: landmark.interior.x * WORLD_SCALE, z: landmark.interior.z * WORLD_SCALE } } : {})
+  }));
 
   function getLandmark(id) {
     return LANDMARKS.find((landmark) => landmark.id === id) || null;

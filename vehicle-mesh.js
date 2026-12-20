@@ -65,6 +65,7 @@
   function animateCar(data, state, ranges) {
     const rotation = Number.isFinite(state.wheelRotation) ? state.wheelRotation : 0;
     const steering = Number.isFinite(state.steeringAngle) ? state.steeringAngle : 0;
+    const driftSlip = Number.isFinite(state.driftSlip) ? state.driftSlip : 0;
     const roll = Number.isFinite(state.bodyRoll) ? state.bodyRoll : 0;
     const pitch = Number.isFinite(state.bodyPitch) ? state.bodyPitch : 0;
     const wheelVertices = new Set();
@@ -84,6 +85,11 @@
         if (range.front && steering) {
           point = around(rotateY(relative(point, center), steering), center);
           normal = rotateY(normal, steering);
+        }
+        if (!range.front && driftSlip) {
+          point = around(rotateY(relative(point, center), driftSlip * 0.3), center);
+          normal = rotateY(normal, driftSlip * 0.3);
+          point[0] -= driftSlip * 0.12;
         }
         data.positions[offset] = point[0];
         data.positions[offset + 1] = point[1];
