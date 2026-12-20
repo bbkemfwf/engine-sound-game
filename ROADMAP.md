@@ -67,10 +67,11 @@ Implemented in this branch:
 
 ## On-foot gameplay
 
-- F-style vehicle exit/entry with a separate parked car, on-foot WASD movement, sprint stamina, health, and persistent inventory/position saves.
+- F-style vehicle exit/entry with a separate parked car, mouse-look WASD movement, gravity jumping, sprint stamina, health, weapon hotkeys, and persistent inventory/position saves.
 - Pistol, SMG, and rifle inventory with magazines, reserve ammunition, reloading, gun stores, supermarkets, and energy packs.
 - Arcade pedestrian combat with segment-based hits, dialogue, and non-graphic elimination; pedestrians stay on sidewalks during movement and streaming.
-- Clickable minimap store markers with distance and cardinal-direction navigation, plus player, store, shot, and destination meshes in both renderers.
+- Expandable clickable minimap with working pointer input, store markers, distance and cardinal-direction navigation, a fullscreen button, and a driving-only speed/money/RPM/health HUD.
+- Player, store, shot, and destination meshes in both renderers.
 
 ## Graphics foundation
 

@@ -82,6 +82,8 @@
     if (!Number.isFinite(player.heading)) player.heading = city ? city.heading : 0;
     if (!Number.isFinite(player.stamina)) player.stamina = 100;
     if (!Number.isFinite(player.health)) player.health = 100;
+    if (!Number.isFinite(player.y)) player.y = 0;
+    if (!Number.isFinite(player.verticalVelocity)) player.verticalVelocity = 0;
     if (!Number.isFinite(player.kills)) player.kills = 0;
     if (!Number.isFinite(player.fireCooldown)) player.fireCooldown = 0;
     if (!Number.isFinite(player.walkPhase)) player.walkPhase = 0;
@@ -140,6 +142,8 @@
       player.x = position[0];
       player.z = position[1];
       player.heading = parked.heading;
+      player.y = 0;
+      player.verticalVelocity = 0;
       city.x = player.x;
       city.z = player.z;
       city.heading = player.heading;
@@ -161,6 +165,8 @@
     player.x = city.x;
     player.z = city.z;
     player.heading = city.heading;
+    player.y = 0;
+    player.verticalVelocity = 0;
     state.message = 'Back in your vehicle';
     state.messageTime = 2;
     return true;
@@ -170,7 +176,7 @@
     ensureState(state);
     if (!saved || typeof saved !== 'object') return state;
     const player = state.player;
-    ['x', 'z', 'heading', 'stamina', 'health', 'kills'].forEach((key) => {
+    ['x', 'z', 'heading', 'y', 'verticalVelocity', 'stamina', 'health', 'kills'].forEach((key) => {
       if (Number.isFinite(saved[key])) player[key] = saved[key];
     });
     if (saved.inventory && typeof saved.inventory === 'object') {
@@ -334,7 +340,7 @@
     const speed = 120;
     state.playerShots.push({
       x: player.x + directionX * 0.7,
-      y: 1.25,
+      y: (player.y || 0) + 1.25,
       z: player.z + directionZ * 0.7,
       vx: directionX * speed,
       vz: directionZ * speed,
@@ -444,13 +450,32 @@
     player.fireCooldown = Math.max(0, player.fireCooldown - step);
     updateReload(state, step);
     const forward = (input.throttle ? 1 : 0) - (input.brake ? 1 : 0);
-    const turn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const sprinting = Boolean(input.boost && forward > 0 && player.stamina > 0);
+    const strafe = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const moving = forward !== 0 || strafe !== 0;
+    const sprinting = Boolean(input.boost && moving && player.stamina > 0);
     const speed = sprinting ? 6 : 3.2;
-    if (turn) player.heading -= turn * 2.2 * step;
-    const distance = forward * speed * step;
-    const nextX = player.x + Math.sin(player.heading) * distance;
-    const nextZ = player.z + Math.cos(player.heading) * distance;
+    if (input.jumpQueued && player.y <= 0) {
+      if (player.stamina >= 10) {
+        player.verticalVelocity = 5.2;
+        player.y = 0.01;
+        player.stamina -= 10;
+      } else {
+        state.message = 'Too tired to jump';
+        state.messageTime = 1.5;
+      }
+    }
+    input.jumpQueued = false;
+    player.verticalVelocity -= 14 * step;
+    player.y = Math.max(0, player.y + player.verticalVelocity * step);
+    if (player.y === 0) player.verticalVelocity = 0;
+    const moveX = Math.sin(player.heading) * forward + Math.cos(player.heading) * strafe;
+    const moveZ = Math.cos(player.heading) * forward - Math.sin(player.heading) * strafe;
+    const moveLength = Math.hypot(moveX, moveZ);
+    const distance = moveLength > 0 ? speed * step : 0;
+    const directionX = moveLength > 0 ? moveX / moveLength : 0;
+    const directionZ = moveLength > 0 ? moveZ / moveLength : 0;
+    const nextX = player.x + directionX * distance;
+    const nextZ = player.z + directionZ * distance;
     let moved = 0;
     if (canStand(cityEngine, nextX, nextZ)) {
       player.x = nextX;
@@ -486,7 +511,7 @@
       reload(state);
       input.missileQueued = false;
     }
-    if (input.fireQueued || input.handbrake || input.gun) fire(state);
+    if (input.fireQueued || input.gun) fire(state);
     input.fireQueued = false;
     updateShots(state, step, cityEngine);
     if (cityEngine && cityEngine.updateAmbient) cityEngine.updateAmbient(state, step);
@@ -529,7 +554,7 @@
     if (player.selected && player.inventory.owned.includes(player.selected)) {
       Geometry.addBox(local, [0.35, 1.15, 0.38], [0.13, 0.13, 0.75], [0.04, 0.05, 0.06], M.METAL);
     }
-    appendTransformed(data, local, [player.x, 0, player.z], player.heading);
+    appendTransformed(data, local, [player.x, player.y || 0, player.z], player.heading);
   }
 
   function addMesh(data, state) {

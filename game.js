@@ -48,6 +48,8 @@
     inventoryClose: document.getElementById('inventory-close'),
     onFoot: document.getElementById('on-foot'),
     inventoryButton: document.getElementById('inventory-button'),
+    mapButton: document.getElementById('map-button'),
+    fullscreenButton: document.getElementById('fullscreen-button'),
     start: document.getElementById('start'),
     menuPlay: document.getElementById('menu-play'),
     menuGarage: document.getElementById('menu-garage'),
@@ -121,6 +123,7 @@
     boost: false,
     airBrake: false,
     fireQueued: false,
+    jumpQueued: false,
     gun: false,
     missileQueued: false
   };
@@ -144,6 +147,7 @@
   let storeOpen = false;
   let inventoryOpen = false;
   let activeStore = null;
+  let mapExpanded = false;
   let photoZoom = 1;
   let photoFov = 60;
   let photoOrbit = 0;
@@ -546,6 +550,7 @@
     input.boost = false;
     input.airBrake = false;
     input.fireQueued = false;
+    input.jumpQueued = false;
     input.gun = false;
     input.missileQueued = false;
     document.querySelectorAll('[data-control].active').forEach((button) => button.classList.remove('active'));
@@ -557,7 +562,37 @@
     updateUI();
   }
 
+  function setMapExpanded(expanded) {
+    mapExpanded = Boolean(expanded);
+    if (ui.minimap && ui.minimap.parentElement) ui.minimap.parentElement.classList.toggle('map-open', mapExpanded);
+    if (ui.mapButton) ui.mapButton.textContent = mapExpanded ? 'Close map (Tab)' : 'Map (Tab)';
+  }
+
+  function toggleMap() {
+    setMapExpanded(!mapExpanded);
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      if (document.exitFullscreen) document.exitFullscreen();
+      return;
+    }
+    const target = ui.gameShell && ui.gameShell.requestFullscreen ? ui.gameShell : document.documentElement;
+    if (!target || !target.requestFullscreen) {
+      state.message = 'Full screen is not supported in this browser';
+      state.messageTime = 2;
+      updateUI();
+      return;
+    }
+    const request = target.requestFullscreen();
+    if (request && request.catch) request.catch(() => {
+      state.message = 'Full screen request was declined';
+      state.messageTime = 2;
+    });
+  }
+
   function closePanels() {
+    setMapExpanded(false);
     storeOpen = false;
     inventoryOpen = false;
     activeStore = null;
@@ -684,6 +719,7 @@
   function toggleVehicleOrFlight() {
     if (state.onFoot || logic.getCar(state.carId).type !== 'jet') {
       if (window.OnFoot && window.OnFoot.toggleVehicle(state, window.CityEngine)) {
+        resetInput();
         saveProfile();
         updateUI();
       }
@@ -867,6 +903,8 @@
   }
 
   function updateUI() {
+    ui.gameShell.classList.toggle('driving-hud', started && !state.onFoot);
+    ui.gameShell.classList.toggle('on-foot', state.onFoot);
     ui.speed.textContent = state.onFoot ? Math.round((state.player && state.player.speed ? state.player.speed : 0) * 3.6) : Math.round(Math.abs(state.speed) * 3.6);
     ui.gear.textContent = state.onFoot ? 'Walk' : state.speed < -0.2 ? 'R' : state.gear;
     ui.rpm.textContent = state.onFoot ? '0' : Math.round(state.rpm).toLocaleString();
@@ -977,7 +1015,7 @@
       };
       if (state.onFoot) {
         const navigation = window.OnFoot ? window.OnFoot.getNavigationText(state) : '';
-        message = navigation || 'WASD walk · Shift sprint · E talk/store · Space fire · R reload · F enter car';
+        message = navigation || 'Mouse look + WASD · Shift sprint · Space jump · E talk/store · G/click fire · 1/2/3 equip · Tab map';
       } else {
         message = state.offRoad ? 'Off road! Steer back onto the track' : hints[state.mode] || 'Find the next checkpoint';
       }
@@ -1111,6 +1149,28 @@
       ensureAudio();
       event.preventDefault();
     }
+    if (event.code === 'Space' && state.onFoot && !event.repeat) {
+      input.jumpQueued = true;
+      event.preventDefault();
+    }
+    if (event.code === 'Tab' && !event.repeat) {
+      toggleMap();
+      event.preventDefault();
+    }
+    if (state.onFoot && !event.repeat && /^Digit[123]$/.test(event.code) && window.OnFoot) {
+      const weapon = window.OnFoot.WEAPONS[Number(event.code.slice(-1)) - 1];
+      if (weapon) {
+        if (!state.player.inventory.owned.includes(weapon.id)) {
+          state.message = `Buy ${weapon.name} at a gun store first`;
+          state.messageTime = 2;
+        } else {
+          window.OnFoot.equip(state, weapon.id);
+          saveProfile();
+        }
+        updateUI();
+        event.preventDefault();
+      }
+    }
     if (event.code === 'Enter' && !event.repeat && (!started || state.gameOver)) {
       startGame();
       event.preventDefault();
@@ -1160,6 +1220,13 @@
       input.fireQueued = true;
       ensureAudio();
       event.preventDefault();
+    });
+    gameCanvas.addEventListener('pointermove', (event) => {
+      if (!state.onFoot || !started || storeOpen || inventoryOpen) return;
+      const delta = Number.isFinite(event.movementX) ? event.movementX : 0;
+      if (!delta || !state.player) return;
+      state.player.heading += delta * 0.0025;
+      if (state.city) state.city.heading = state.player.heading;
     });
   }
   if (ui.minimap) {
@@ -1231,6 +1298,11 @@
   if (ui.inventoryButton) ui.inventoryButton.addEventListener('click', toggleInventory);
   if (ui.storeClose) ui.storeClose.addEventListener('click', closePanels);
   if (ui.inventoryClose) ui.inventoryClose.addEventListener('click', closePanels);
+  if (ui.mapButton) ui.mapButton.addEventListener('click', toggleMap);
+  if (ui.fullscreenButton) ui.fullscreenButton.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    if (ui.fullscreenButton) ui.fullscreenButton.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  });
   ui.camera.addEventListener('click', cycleCamera);
   ui.photoMode.addEventListener('click', () => {
     photoMode = !photoMode;

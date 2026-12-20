@@ -795,3 +795,46 @@ body.menu-open .help {
   margin-top: 4px;
   color: #94a3b8;
 }
+
+.game-shell .hud .stat {
+  display: none;
+}
+
+.game-shell.driving-hud .hud .stat[data-hud] {
+  display: block;
+}
+
+.game-shell.on-foot .hud {
+  display: none;
+}
+
+#map-title {
+  color: #bae6fd;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.minimap-wrap {
+  z-index: 6;
+  pointer-events: auto;
+}
+
+.minimap-wrap canvas {
+  cursor: crosshair;
+}
+
+.minimap-wrap.map-open {
+  z-index: 15;
+}
+
+.minimap-wrap.map-open canvas {
+  width: min(360px, 70vw);
+  height: min(360px, 70vw);
+}
+
+.minimap-wrap.map-open #district-label {
+  white-space: normal;
+}
