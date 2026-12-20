@@ -295,7 +295,8 @@
       const lightDirection = lighting.direction;
       const diffuse = Math.max(0, dot(facingNormal, lightDirection));
       const bounce = Math.max(0, dot(facingNormal, lightDirection.map((channel) => -channel))) * 0.12;
-      const ao = mix(0.55, 1, clamp(facingNormal[1] * 0.5 + 0.5));
+      let ao = mix(0.55, 1, clamp(facingNormal[1] * 0.5 + 0.5));
+      if (lighting.ao && !vehicle) ao *= mix(0.72, 1, clamp(worldPosition[1] / 3));
       const ambient = lighting.ambient.map((channel) => channel * (0.45 + 0.55 * facingNormal[1]) * ao);
       const color = base.map((channel, index) => channel * (ambient[index] + lighting.light[index] * (diffuse * 0.85 + bounce)));
       const shininess = mix(8, 128, 1 - roughness);
@@ -314,6 +315,14 @@
       for (let index = 0; index < 3; index += 1) {
         color[index] = mix(color[index], reflection[index] + sunGlint * lighting.light[index], reflectionAmount);
         color[index] += base[index] * emissive * (0.35 + lighting.night * 0.65);
+      }
+      if (lighting.headlightOn && !vehicle) {
+        const toLight = worldPosition.map((channel, index) => channel - lighting.headlightPosition[index]);
+        const lightDistance = Math.hypot(...toLight);
+        const directionToSurface = toLight.map((channel) => channel / Math.max(lightDistance, 0.001));
+        const cone = Math.max(0, dot(directionToSurface, normalize(lighting.headlightDirection)));
+        const attenuation = cone * cone / (1 + lightDistance * lightDistance * 0.08);
+        for (let index = 0; index < 3; index += 1) color[index] += base[index] * [1, 0.9, 0.65][index] * attenuation * 1.5;
       }
       let fogFactor = clamp((depth - 90) / 260, 0, 0.85);
       fogFactor = Math.max(fogFactor, lighting.fogAmount * clamp((depth - 25) / 170, 0, 0.8));
@@ -442,6 +451,12 @@
       const lighting = Lighting.getLighting(state);
       const quality = Config.getQualityPreset(state.quality);
       lighting.reflections = quality.reflections;
+      lighting.ao = quality.ao;
+      const forwardX = Math.sin(angle);
+      const forwardZ = Math.cos(angle);
+      lighting.headlightPosition = [carX + forwardX * 2, altitude + 0.7, carZ + forwardZ * 2];
+      lighting.headlightDirection = [forwardX, -0.08, forwardZ];
+      lighting.headlightOn = state.headlights !== false;
       lighting.shadowSize = [car.width * 1.5, car.length * 0.65];
       const triangles = [];
       collectTriangles(cityCamera ? cityEngine.buildWorldMesh(state, timestamp / 1000) : RoadMesh.build(state, logic, timestamp / 1000), identity, view, projection, triangles, lighting, eye);

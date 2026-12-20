@@ -544,7 +544,9 @@
     state.tractionActive = false;
     const speedRatio = clamp(Math.abs(state.speed) / Math.max(car.maxSpeed, 1), 0, 1);
     const drivetrain = car.drivetrain || 'awd';
-    const surfaceTarget = state.offRoad ? 0.55 : state.weather === 'rain' ? 0.78 : state.weather === 'fog' ? 0.9 : 1;
+    const rainAmount = Number.isFinite(state.rainIntensity) ? state.rainIntensity : state.weather === 'rain' ? 1 : 0;
+    const fogAmount = Number.isFinite(state.fogIntensity) ? state.fogIntensity : state.weather === 'fog' ? 1 : 0;
+    const surfaceTarget = state.offRoad ? 0.55 : clamp(1 - rainAmount * 0.22 - fogAmount * 0.1, 0.55, 1);
     state.gripLevel += (surfaceTarget - state.gripLevel) * Math.min(1, step * 3);
     const drivetrainTraction = drivetrain === 'fwd' ? 0.92 : drivetrain === 'rwd' ? 1 : 1.06;
     let acceleration = -0.25 - state.speed * 0.015;
@@ -1002,8 +1004,9 @@
         addBox(data, [incident.x, 1.5, incident.z], [0.3, 0.2, 0.3], [1, 0.4, 0.05], M.EMISSIVE);
       }
     });
-    if (state.weather === 'rain') {
-      for (let index = 0; index < 18; index += 1) {
+    const rainAmount = clamp(Number.isFinite(state.rainIntensity) ? state.rainIntensity : state.weather === 'rain' ? 1 : 0, 0, 1);
+    if (rainAmount > 0.05) {
+      for (let index = 0; index < Math.ceil(18 * rainAmount); index += 1) {
         const puddleX = city.x + (hash(index, 41, 51) - 0.5) * VIEW_DISTANCE * 1.5;
         const puddleZ = city.z + (hash(index, 43, 52) - 0.5) * VIEW_DISTANCE * 1.5;
         if (!isRoadAt(puddleX, puddleZ)) continue;
@@ -1011,8 +1014,8 @@
       }
       const quality = Config.getQualityPreset(state.quality);
       Rain.addRain(data, { x: city.x, y: state.altitude || 0, z: city.z }, time, addBox, addQuad, {
-        dropCount: quality.rainDrops,
-        splashCount: quality.rainSplashes
+        dropCount: Math.floor(quality.rainDrops * rainAmount),
+        splashCount: Math.floor(quality.rainSplashes * rainAmount)
       });
     }
     return data;

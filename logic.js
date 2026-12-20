@@ -327,7 +327,9 @@
     state.tractionActive = false;
     const speedRatio = clamp(Math.abs(state.speed) / Math.max(car.maxSpeed, 1), 0, 1);
     const drivetrain = car.drivetrain || 'awd';
-    const surfaceTarget = state.offRoad ? 0.55 : state.weather === 'rain' ? 0.78 : state.weather === 'fog' ? 0.9 : 1;
+    const rainAmount = Number.isFinite(state.rainIntensity) ? state.rainIntensity : state.weather === 'rain' ? 1 : 0;
+    const fogAmount = Number.isFinite(state.fogIntensity) ? state.fogIntensity : state.weather === 'fog' ? 1 : 0;
+    const surfaceTarget = state.offRoad ? 0.55 : clamp(1 - rainAmount * 0.22 - fogAmount * 0.1, 0.55, 1);
     state.gripLevel += (surfaceTarget - state.gripLevel) * Math.min(1, step * 3);
     const drivetrainTraction = drivetrain === 'fwd' ? 0.92 : drivetrain === 'rwd' ? 1 : 1.06;
     let acceleration = -0.25 - state.speed * 0.015;

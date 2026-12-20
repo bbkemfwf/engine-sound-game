@@ -7,6 +7,14 @@
 - Added fixed-step drivetrain/grip/ABS/traction physics and collision cooldowns.
 - Added eight city activities, police/incidents/parked traffic, fuel, dealership discounts, parking, enterable buildings, tunnels, bridge, roundabout, and highway landmarks.
 
+## Unreleased — atmosphere and shadow milestone
+
+- Added continuous solar palettes, persisted time-of-day controls, and an optional day/night cycle.
+- Added gradual rain/fog intensity transitions that affect lighting, visibility, surface grip, puddles, and 3D rain density.
+- Added cached procedural six-face environment reflections with safe unsupported-WebGL fallback.
+- Added an optional high-quality single-sun depth shadow pass with capability detection, rain/shadow filtering, cleanup, and contact-shadow fallback.
+- Added atmosphere, environment, shadow lifecycle, matrix, and renderer integration tests.
+
 ## Unreleased — blueprint Phase 1
 
 - Added validated graphics/physics configuration with persisted Low, Medium, and High presets and an optional live debug overlay.

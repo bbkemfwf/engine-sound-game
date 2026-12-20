@@ -1,5 +1,6 @@
 (() => {
   const logic = window.EngineLogic;
+  const lighting = window.GameLighting;
   const config = window.GameConfig;
   const activities = window.Activities;
   let graphicsSettings;
@@ -12,6 +13,8 @@
     graphicsSettings = {
       quality: 'high',
       debugOverlays: false,
+      timeCycle: false,
+      timeMinutes: 480,
       physics: { maxDelta: 0.05 },
       experimental: { shadowMaps: false, reflectionProbes: false, ambientOcclusion: false }
     };
@@ -73,6 +76,8 @@
     jet: document.getElementById('jet'),
     weatherSelect: document.getElementById('weather-select'),
     timeSelect: document.getElementById('time-select'),
+    timeCycle: document.getElementById('time-cycle'),
+    timeSlider: document.getElementById('time-slider'),
     qualitySelect: document.getElementById('quality-select'),
     debugOverlays: document.getElementById('debug-overlays'),
     debugOverlay: document.getElementById('debug-overlay'),
@@ -123,6 +128,8 @@
   let lastCareerRender = 0;
   let weather = 'clear';
   let timeOfDay = 'day';
+  let rainIntensity = 0;
+  let fogIntensity = 0;
   let lastCheckpoints = 0;
   let customizationMessage = 'Cosmetic changes are free. Upgrades cost money.';
   let renderer = null;
@@ -693,6 +700,8 @@
     ui.owner.setAttribute('aria-pressed', String(ownerMode));
     ui.weatherSelect.value = weather;
     ui.timeSelect.value = timeOfDay;
+    if (ui.timeCycle) ui.timeCycle.checked = graphicsSettings.timeCycle;
+    if (ui.timeSlider) ui.timeSlider.value = graphicsSettings.timeMinutes;
     if (ui.qualitySelect) ui.qualitySelect.value = graphicsSettings.quality;
     if (ui.debugOverlays) ui.debugOverlays.checked = graphicsSettings.debugOverlays;
     if (ui.debugOverlay) {
@@ -755,8 +764,19 @@
   function frame(now) {
     const dt = lastTime ? Math.min((now - lastTime) / 1000, graphicsSettings.physics.maxDelta) : 0;
     lastTime = now;
+    const previousMinutes = graphicsSettings.timeMinutes;
+    if (graphicsSettings.timeCycle) {
+      graphicsSettings.timeMinutes = (graphicsSettings.timeMinutes + dt * 2) % 1440;
+      if (Math.floor(previousMinutes / 30) !== Math.floor(graphicsSettings.timeMinutes / 30)) saveGraphicsSettings();
+    }
+    timeOfDay = lighting ? lighting.getPeriod(graphicsSettings.timeMinutes) : timeOfDay;
+    rainIntensity += ((weather === 'rain' ? 1 : 0) - rainIntensity) * Math.min(1, dt * 0.7);
+    fogIntensity += ((weather === 'fog' ? 1 : 0) - fogIntensity) * Math.min(1, dt * 0.7);
     state.weather = weather;
     state.timeOfDay = timeOfDay;
+    state.timeMinutes = graphicsSettings.timeMinutes;
+    state.rainIntensity = rainIntensity;
+    state.fogIntensity = fogIntensity;
     state.quality = graphicsSettings.quality;
     state.physicsMaxDelta = graphicsSettings.physics.maxDelta;
     state.photo = { zoom: photoZoom, fov: photoFov, orbit: photoOrbit };
@@ -975,8 +995,30 @@
   });
   ui.timeSelect.addEventListener('change', () => {
     timeOfDay = ui.timeSelect.value;
+    if (config) {
+      const minutes = timeOfDay === 'night' ? 0 : timeOfDay === 'sunset' ? 1080 : 720;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, timeCycle: false, timeMinutes: minutes });
+      saveGraphicsSettings();
+    }
     updateUI();
   });
+  if (ui.timeCycle) {
+    ui.timeCycle.addEventListener('change', () => {
+      if (!config) return;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, timeCycle: ui.timeCycle.checked });
+      saveGraphicsSettings();
+      updateUI();
+    });
+  }
+  if (ui.timeSlider) {
+    ui.timeSlider.addEventListener('input', () => {
+      if (!config) return;
+      graphicsSettings = config.normalizeConfig({ ...graphicsSettings, timeCycle: false, timeMinutes: Number(ui.timeSlider.value) });
+      timeOfDay = lighting ? lighting.getPeriod(graphicsSettings.timeMinutes) : timeOfDay;
+      saveGraphicsSettings();
+      updateUI();
+    });
+  }
   if (ui.qualitySelect) {
     ui.qualitySelect.addEventListener('change', () => {
       if (!config) return;
@@ -1013,6 +1055,7 @@
     else selectCar(ui.carSelect.value);
   });
 
+  timeOfDay = lighting ? lighting.getPeriod(graphicsSettings.timeMinutes) : timeOfDay;
   populateActivityOptions();
   populateCarOptions();
   const initialId = prepareCarSelection(ui.carSelect.value || logic.CARS[0].id);

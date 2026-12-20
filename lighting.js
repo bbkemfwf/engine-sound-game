@@ -36,26 +36,44 @@
     }
   };
 
+  function clamp(value, min = 0, max = 1) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function mix(a, b, amount) {
+    return a + (b - a) * amount;
+  }
+
   function normalize(vector) {
     const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
     return vector.map((channel) => channel / length);
   }
 
-  function getLighting(state) {
-    const palette = PALETTES[state.timeOfDay] || PALETTES.day;
-    const rainy = state.weather === 'rain';
-    const foggy = state.weather === 'fog';
-    const rainFactor = rainy ? 0.65 : 1;
-    return {
-      ...palette,
-      direction: normalize(palette.direction),
-      light: palette.light.map((channel) => channel * rainFactor),
-      sky: palette.sky.map((channel) => channel * rainFactor),
-      wetness: rainy ? 1 : foggy ? 0.35 : 0,
-      fogAmount: foggy ? 0.75 : rainy ? 0.25 : 0,
-      night: state.timeOfDay === 'night' ? 1 : 0,
-      exposure: palette.exposure * (rainy ? 0.9 : foggy ? 0.95 : 1)
-    };
+  function getPeriod(minutes) {
+    const value = ((Number.isFinite(minutes) ? minutes : 720) % 1440 + 1440) % 1440;
+    if (value < 300 || value >= 1200) return 'night';
+    if (value < 480 || value >= 960) return 'sunset';
+    return 'day';
+  }
+
+  function getContinuousPalette(minutes) {
+    const value = ((Number.isFinite(minutes) ? minutes : 720) % 1440 + 1440) % 1440;
+    const hour = value / 60;
+    const daylight = clamp(Math.sin((hour - 6) / 12 * Math.PI));
+    const sunset = clamp(1 - Math.abs(daylight - 0.22) / 0.22) * (hour >= 5 && hour <= 20 ? 1 : 0);
+    const palette = {};
+    for (const key of ['sky', 'light', 'ambient', 'reflection', 'fog']) {
+      palette[key] = PALETTES.night[key].map((channel, index) => mix(mix(channel, PALETTES.day[key][index], daylight), PALETTES.sunset[key][index], sunset * 0.65));
+    }
+    const solarAngle = (hour - 6) / 12 * Math.PI;
+    palette.direction = normalize([
+      Math.cos(solarAngle) * 0.8,
+      Math.max(0.08, Math.sin(solarAngle)),
+      0.35
+    ]);
+    palette.exposure = 0.78 + daylight * 0.42 + sunset * 0.08;
+    palette.night = 1 - daylight;
+    return palette;
   }
 
   function toneMap(channel) {
@@ -63,5 +81,28 @@
     return Math.pow(value / (value + 0.85), 1 / 2.2);
   }
 
-  return { getLighting, toneMap, PALETTES };
+  function getLighting(state) {
+    const continuous = Number.isFinite(state.timeMinutes);
+    const palette = continuous ? getContinuousPalette(state.timeMinutes) : PALETTES[state.timeOfDay] || PALETTES.day;
+    const rainAmount = clamp(Number.isFinite(state.rainIntensity) ? state.rainIntensity : state.weather === 'rain' ? 1 : 0);
+    const fogAmount = clamp(Number.isFinite(state.fogIntensity) ? state.fogIntensity : state.weather === 'fog' ? 1 : 0);
+    const rainFactor = 1 - rainAmount * 0.35;
+    return {
+      ...palette,
+      direction: normalize(palette.direction),
+      light: palette.light.map((channel) => channel * rainFactor),
+      sky: palette.sky.map((channel) => channel * rainFactor),
+      ambient: palette.ambient.map((channel) => channel * (1 - rainAmount * 0.15)),
+      reflection: palette.reflection.map((channel) => channel * rainFactor),
+      fog: palette.fog.map((channel) => channel * rainFactor),
+      wetness: clamp(rainAmount + fogAmount * 0.35),
+      fogAmount: clamp(fogAmount * 0.75 + rainAmount * 0.25),
+      night: continuous ? palette.night : state.timeOfDay === 'night' ? 1 : 0,
+      exposure: palette.exposure * (1 - rainAmount * 0.1),
+      rainIntensity: rainAmount,
+      fogIntensity: fogAmount
+    };
+  }
+
+  return { getLighting, getContinuousPalette, getPeriod, toneMap, PALETTES };
 });

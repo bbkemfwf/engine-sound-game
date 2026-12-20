@@ -7,7 +7,9 @@
   const Config = typeof require === 'function' ? require('./config.js') : globalThis.GameConfig;
   const Capabilities = typeof require === 'function' ? require('./capabilities.js') : globalThis.RenderCapabilities;
   const Textures = typeof require === 'function' ? require('./textures.js') : globalThis.TexturePipeline;
-  if (!Geometry || !Materials || !VehicleMesh || !RoadMesh || !Lighting || !Config || !Capabilities || !Textures) throw new Error('Renderer dependencies failed to load');
+  const Environment = typeof require === 'function' ? require('./environment.js') : globalThis.EnvironmentReflections;
+  const ShadowMapping = typeof require === 'function' ? require('./shadow-map.js') : globalThis.ShadowMapping;
+  if (!Geometry || !Materials || !VehicleMesh || !RoadMesh || !Lighting || !Config || !Capabilities || !Textures || !Environment || !ShadowMapping) throw new Error('Renderer dependencies failed to load');
   const M = Materials.MATERIALS;
 
   function create(canvas, logic) {
@@ -15,6 +17,8 @@
     if (!gl) return null;
     const capabilities = Capabilities.detectWebGL(gl);
     const textureCache = Textures.create(gl, { budget: Config.getQualityPreset('high').textureBudget });
+    const environment = Environment.create(gl);
+    const shadowMap = ShadowMapping.create(gl, 512);
     let activeQuality = null;
     let surfaceTexture = null;
 
@@ -26,6 +30,8 @@
       uniform mat4 uProjection;
       uniform mat4 uView;
       uniform mat4 uModel;
+      uniform mat4 uShadowMatrix;
+      varying vec4 vShadowCoord;
       varying vec3 vColor;
       varying vec3 vNormal;
       varying vec3 vWorldPosition;
@@ -36,6 +42,7 @@
         vec4 worldPosition = uModel * vec4(aPosition, 1.0);
         vec4 viewPosition = uView * worldPosition;
         gl_Position = uProjection * viewPosition;
+        vShadowCoord = uShadowMatrix * worldPosition;
         vColor = aColor;
         vNormal = normalize((uModel * vec4(aNormal, 0.0)).xyz);
         vWorldPosition = worldPosition.xyz;
@@ -46,6 +53,7 @@
     `;
     const fragmentSource = `
       precision highp float;
+      varying vec4 vShadowCoord;
       varying vec3 vColor;
       varying vec3 vNormal;
       varying vec3 vWorldPosition;
@@ -61,6 +69,12 @@
       uniform float uTextureEnabled;
       uniform float uReflections;
       uniform float uExposure;
+      uniform vec3 uHeadlightPosition;
+      uniform vec3 uHeadlightDirection;
+      uniform float uHeadlightOn;
+      uniform float uAoEnabled;
+      uniform samplerCube uEnvironmentMap;
+      uniform float uEnvironmentEnabled;
       uniform vec3 uCameraPosition;
       uniform vec2 uShadowSize;
       uniform float uWetness;
@@ -68,6 +82,8 @@
       uniform float uNight;
       uniform float uFogAmount;
       uniform float uOpacity;
+      uniform sampler2D uShadowMap;
+      uniform float uShadowEnabled;
       float hash(vec2 p) {
         return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
       }
@@ -229,6 +245,7 @@
         float diffuse = max(dot(normal, lightDirection), 0.0);
         float bounce = max(dot(normal, -lightDirection), 0.0) * 0.12;
         float ao = mix(0.55, 1.0, clamp(normal.y * 0.5 + 0.5, 0.0, 1.0));
+        if (uAoEnabled > 0.5 && uVehicle < 0.5) ao *= mix(0.72, 1.0, clamp(vWorldPosition.y / 3.0, 0.0, 1.0));
         vec3 ambient = uAmbientColor * (0.45 + 0.55 * normal.y) * ao;
         vec3 color = base * (ambient + uLightColor * (diffuse * 0.85 + bounce));
         float shininess = mix(8.0, 128.0, 1.0 - roughness);
@@ -240,9 +257,27 @@
         vec3 reflected = reflect(-viewDirection, normal);
         float skyMix = clamp(reflected.y * 0.5 + 0.5, 0.0, 1.0);
         vec3 reflection = mix(uFogColor, uReflectionColor, skyMix);
+        if (uReflections > 0.5 && uEnvironmentEnabled > 0.5) reflection = mix(reflection, textureCube(uEnvironmentMap, reflected).rgb, 0.65);
         float sunGlint = pow(max(dot(reflected, lightDirection), 0.0), 64.0) * metallic;
         color = mix(color, reflection + sunGlint * uLightColor, clamp(fresnel * reflectivity * uReflections, 0.0, 0.75));
         color += base * emissive * (0.35 + uNight * 0.65);
+        if (uHeadlightOn > 0.5 && uVehicle < 0.5) {
+          vec3 toLight = vWorldPosition - uHeadlightPosition;
+          float lightDistance = length(toLight);
+          vec3 lightDirectionToSurface = toLight / max(lightDistance, 0.001);
+          float cone = max(dot(lightDirectionToSurface, normalize(uHeadlightDirection)), 0.0);
+          float attenuation = cone * cone / (1.0 + lightDistance * lightDistance * 0.08);
+          color += base * vec3(1.0, 0.9, 0.65) * attenuation * 1.5;
+        }
+        if (uShadowEnabled > 0.5) {
+          vec3 shadowCoord = vShadowCoord.xyz / max(vShadowCoord.w, 0.0001);
+          shadowCoord = shadowCoord * 0.5 + 0.5;
+          if (shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 && shadowCoord.z <= 1.0) {
+            float shadowDepth = texture2D(uShadowMap, shadowCoord.xy).r;
+            float visibility = shadowCoord.z - 0.0015 > shadowDepth ? 0.48 : 1.0;
+            color *= visibility;
+          }
+        }
         float fogFactor = clamp((vDepth - 90.0) / 260.0, 0.0, 0.85);
         fogFactor = max(fogFactor, uFogAmount * clamp((vDepth - 25.0) / 170.0, 0.0, 0.8));
         fogFactor = max(fogFactor, uWetness * clamp((vDepth - 35.0) / 180.0, 0.0, 0.55));
@@ -292,13 +327,22 @@
       textureEnabled: gl.getUniformLocation(program, 'uTextureEnabled'),
       reflections: gl.getUniformLocation(program, 'uReflections'),
       exposure: gl.getUniformLocation(program, 'uExposure'),
+      headlightPosition: gl.getUniformLocation(program, 'uHeadlightPosition'),
+      headlightDirection: gl.getUniformLocation(program, 'uHeadlightDirection'),
+      headlightOn: gl.getUniformLocation(program, 'uHeadlightOn'),
+      aoEnabled: gl.getUniformLocation(program, 'uAoEnabled'),
+      environmentMap: gl.getUniformLocation(program, 'uEnvironmentMap'),
+      environmentEnabled: gl.getUniformLocation(program, 'uEnvironmentEnabled'),
       cameraPosition: gl.getUniformLocation(program, 'uCameraPosition'),
       shadowSize: gl.getUniformLocation(program, 'uShadowSize'),
       wetness: gl.getUniformLocation(program, 'uWetness'),
       vehicle: gl.getUniformLocation(program, 'uVehicle'),
       night: gl.getUniformLocation(program, 'uNight'),
       fogAmount: gl.getUniformLocation(program, 'uFogAmount'),
-      opacity: gl.getUniformLocation(program, 'uOpacity')
+      opacity: gl.getUniformLocation(program, 'uOpacity'),
+      shadowMatrix: gl.getUniformLocation(program, 'uShadowMatrix'),
+      shadowMap: gl.getUniformLocation(program, 'uShadowMap'),
+      shadowEnabled: gl.getUniformLocation(program, 'uShadowEnabled')
     };
 
     function createMesh() {
@@ -503,13 +547,39 @@
       }
       const lighting = Lighting.getLighting(state);
       const qualityName = Config.normalizeConfig({ quality: state.quality }).quality;
+      const quality = Config.getQualityPreset(qualityName);
+      let activeShadowMatrix = null;
+      if (quality.shadowMap && capabilities.depthTexture && shadowMap && lighting.night < 0.5) {
+        const shadowCamera = ShadowMapping.lightCamera(lighting.direction, [carX, 0, carZ]);
+        shadowMap.begin(shadowCamera.view, shadowCamera.projection);
+        shadowMap.draw(worldMesh, identity);
+        shadowMap.draw(carMesh, carModel(carX, altitude, carZ, angle));
+        shadowMap.end();
+        activeShadowMatrix = ShadowMapping.shadowMatrix(shadowCamera.view, shadowCamera.projection);
+      }
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(lighting.sky[0], lighting.sky[1], lighting.sky[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
       gl.useProgram(program);
-      const quality = updateSurfaceTexture(qualityName);
+      updateSurfaceTexture(qualityName);
+      const environmentTexture = quality.reflections ? environment.update(lighting) : null;
+      if (environmentTexture) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_CUBE_MAP, environmentTexture);
+      }
+      if (typeof gl.uniform1i === 'function') {
+        gl.uniform1i(uniforms.environmentMap, 1);
+        gl.uniform1i(uniforms.shadowMap, 2);
+      }
+      if (activeShadowMatrix) {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, shadowMap.texture);
+        gl.uniformMatrix4fv(uniforms.shadowMatrix, false, activeShadowMatrix);
+      }
+      gl.uniform1f(uniforms.shadowEnabled, activeShadowMatrix ? 1 : 0);
+      gl.uniform1f(uniforms.environmentEnabled, environmentTexture ? 1 : 0);
       const fov = cityCamera ? cityCamera.fov : cameraMode === 4 ? Math.PI / 2.5 : cameraMode === 3 ? ((state.photo && state.photo.fov ? state.photo.fov : 60) * Math.PI / 180) : Math.PI / 3;
       gl.uniformMatrix4fv(uniforms.projection, false, perspective(fov, canvas.width / canvas.height, 0.1, 350));
       gl.uniformMatrix4fv(uniforms.view, false, lookAt(eye, target, [0, 1, 0]));
@@ -525,6 +595,12 @@
       gl.uniform1f(uniforms.fogAmount, lighting.fogAmount);
       gl.uniform1f(uniforms.exposure, lighting.exposure);
       gl.uniform1f(uniforms.reflections, quality.reflections ? 1 : 0);
+      const forwardX = Math.sin(angle);
+      const forwardZ = Math.cos(angle);
+      gl.uniform3fv(uniforms.headlightPosition, [carX + forwardX * 2, altitude + 0.7, carZ + forwardZ * 2]);
+      gl.uniform3fv(uniforms.headlightDirection, [forwardX, -0.08, forwardZ]);
+      gl.uniform1f(uniforms.headlightOn, state.headlights !== false ? 1 : 0);
+      gl.uniform1f(uniforms.aoEnabled, quality.ao ? 1 : 0);
       gl.uniform1f(uniforms.opacity, 1);
       gl.uniform1f(uniforms.vehicle, 0);
       gl.uniformMatrix4fv(uniforms.model, false, identity);
