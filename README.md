@@ -40,10 +40,10 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 
 ## Controls
 
-- **W / Up arrow:** throttle
-- **S / Down arrow:** brake; hold at standstill to reverse, or descend while flying the jet
-- **A / D or Left / Right arrows:** steer
-- **Space:** handbrake and drift; climb while flying the jet
+- **W / Up arrow:** throttle; descend while flying the jet
+- **S / Down arrow:** brake; hold at standstill to reverse, or ascend while flying the jet
+- **A / D or Left / Right arrows:** steer; move sideways while flying the jet
+- **Space:** handbrake and drift; alternate jet ascent
 - **F:** toggle jet flight and landing gear
 - **C:** switch chase, hood, and cinematic cameras
 - **X:** toggle automatic and manual transmission

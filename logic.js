@@ -188,6 +188,7 @@
       suspension: 0,
       altitude: 0,
       verticalSpeed: 0,
+      flightStrafe: 0,
       landingGear: getCar(carId).type === 'jet',
       flightMode: false,
       flying: false,
@@ -234,16 +235,20 @@
     if (state.flightMode && !state.flying && state.speed >= car.maxSpeed * 0.45) {
       state.flying = true;
       state.altitude = Math.max(state.altitude, 0.1);
-      state.message = 'Jet airborne — Space to climb, S to descend';
+      state.message = 'Jet airborne — W down, S up, A/D sides';
       state.messageTime = 3;
     }
     if (!state.flying) {
       state.altitude = 0;
       state.verticalSpeed = 0;
+      state.flightStrafe = 0;
       state.landingGear = true;
       return;
     }
-    const climb = input.handbrake ? 1 : input.brake ? -1 : 0;
+    const climb = input.brake || input.handbrake ? 1 : input.throttle ? -1 : 0;
+    const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const targetStrafe = steer * 12;
+    state.flightStrafe += (targetStrafe - state.flightStrafe) * Math.min(1, step * 4);
     const targetVerticalSpeed = climb * 10;
     state.verticalSpeed += (targetVerticalSpeed - state.verticalSpeed) * Math.min(1, step * 4);
     if (!state.flightMode) state.verticalSpeed = Math.min(state.verticalSpeed, -6);
@@ -252,6 +257,7 @@
     if (state.altitude <= 0 && state.verticalSpeed <= 0) {
       state.altitude = 0;
       state.verticalSpeed = 0;
+      state.flightStrafe = 0;
       state.flying = false;
       state.flightMode = false;
       state.landingGear = true;
@@ -279,10 +285,10 @@
     const curveForce = !airborne && state.mode !== 'free-roam' ? (curveAt(state.progress + 4) - curveAt(state.progress)) * state.speed * step * 0.1 : 0;
     const grip = car.grip * (handbrake ? 0.25 : 1) * (state.offRoad ? 0.6 : 1) * (state.weather === 'rain' ? 0.8 : 1);
     const steeringDirection = state.speed < -0.2 ? -1 : 1;
-    state.lateralVelocity += steer * steeringDirection * (3 + Math.abs(state.speed) * 0.07) * car.handling * grip * step / (1 + Math.abs(state.speed) * 0.01);
+    if (!airborne) state.lateralVelocity += steer * steeringDirection * (3 + Math.abs(state.speed) * 0.07) * car.handling * grip * step / (1 + Math.abs(state.speed) * 0.01);
     state.lateralVelocity -= curveForce;
     state.lateralVelocity *= Math.pow(handbrake ? 0.35 : 0.12, step);
-    state.lateral += state.lateralVelocity * step;
+    state.lateral += (state.lateralVelocity + (airborne ? state.flightStrafe : 0)) * step;
     state.drifting = Boolean(!airborne && handbrake && Math.abs(steer) > 0 && Math.abs(state.speed) > 10);
     if (state.drifting) {
       state.driftScore += Math.abs(state.lateralVelocity) * Math.abs(state.speed) * step * 0.15;
