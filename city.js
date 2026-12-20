@@ -315,7 +315,7 @@
       if (pedestrian.axis === 'z') pedestrian.z += pedestrian.direction * pedestrian.speed * dt;
       else pedestrian.x += pedestrian.direction * pedestrian.speed * dt;
       const distanceToPlayer = Math.hypot(pedestrian.x - city.x, pedestrian.z - city.z);
-      if (distanceToPlayer < 3 && state.speed > 4) {
+      if (distanceToPlayer < 3 && state.speed > 4 && (state.altitude || 0) < 2) {
         pedestrian.x += (pedestrian.x - city.x) * dt * 4;
         pedestrian.z += (pedestrian.z - city.z) * dt * 4;
         if (distanceToPlayer < 1.4) {
@@ -347,7 +347,7 @@
         else vehicle.x += vehicle.direction * vehicle.speed * dt;
       }
       wrapAgent(vehicle);
-      if (distanceToPlayer < 3.2 && city.collisionCooldown <= 0) {
+      if (distanceToPlayer < 3.2 && city.collisionCooldown <= 0 && (state.altitude || 0) < 2) {
         city.collisionCooldown = 1;
         state.speed *= 0.55;
         state.damage = clamp(state.damage + 5, 0, 100);
@@ -369,14 +369,17 @@
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     let acceleration = -0.25 - state.speed * 0.015;
     if (throttle) acceleration += car.acceleration * (1 - state.speed / car.maxSpeed);
-    if (brake) acceleration -= state.speed > 0 ? car.brake : 3;
+    if (brake) acceleration -= state.speed > 0.2 ? car.brake : 3;
     if (handbrake) acceleration -= state.speed * 0.35;
-    state.speed = clamp(state.speed + acceleration * step, 0, car.maxSpeed);
+    state.speed = clamp(state.speed + acceleration * step, -car.maxSpeed * 0.25, car.maxSpeed);
+    logic.updateFlight(state, input, step, car);
+    const airborne = car.type === 'jet' && state.altitude > 2;
     const previousX = city.x;
     const previousZ = city.z;
-    const speedFactor = clamp(state.speed / 8, 0, 1);
+    const speedFactor = clamp(Math.abs(state.speed) / 8, 0, 1);
+    const steeringDirection = state.speed < -0.2 ? -1 : 1;
     const grip = car.grip * (handbrake ? 0.55 : 1) * (state.offRoad ? 0.65 : 1) * (state.weather === 'rain' ? 0.75 : 1);
-    city.heading -= steer * (0.35 + state.speed * 0.018) * car.handling * grip * speedFactor * (handbrake ? 1.45 : 1) * step;
+    city.heading -= steer * steeringDirection * (0.35 + Math.abs(state.speed) * 0.018) * car.handling * grip * speedFactor * (handbrake ? 1.45 : 1) * step;
     city.x += Math.sin(city.heading) * state.speed * step;
     city.z += Math.cos(city.heading) * state.speed * step;
     if (city.x < 10 || city.x > CITY_SIZE - 10 || city.z < 10 || city.z > CITY_SIZE - 10) {
@@ -386,7 +389,7 @@
       state.damage = clamp(state.damage + 4, 0, 100);
       state.message = 'City boundary';
       state.messageTime = 1.5;
-    } else if (collidesWithBuilding(city.x, city.z)) {
+    } else if (!airborne && collidesWithBuilding(city.x, city.z)) {
       city.x = previousX;
       city.z = previousZ;
       state.speed *= 0.2;
@@ -395,21 +398,21 @@
       state.messageTime = 1.5;
     }
     const road = getRoadInfo(city.x, city.z);
-    state.offRoad = !road.onRoad;
+    state.offRoad = !airborne && !road.onRoad;
     if (state.offRoad) {
-      state.speed = Math.max(0, state.speed - 10 * step);
+      state.speed *= Math.pow(0.85, step);
       state.damage = clamp(state.damage + step * 1.5, 0, 100);
     }
-    state.drifting = Boolean(handbrake && Math.abs(steer) > 0 && state.speed > 10);
+    state.drifting = Boolean(!airborne && handbrake && Math.abs(steer) > 0 && Math.abs(state.speed) > 10);
     if (state.drifting) {
-      state.driftScore += state.speed * step * Math.abs(steer) * 0.18;
+      state.driftScore += Math.abs(state.speed) * step * Math.abs(steer) * 0.18;
       state.suspension = clamp(state.suspension + steer * step * 2, -1, 1);
     } else {
       state.suspension *= Math.pow(0.05, step);
     }
     city.elapsed += step;
-    city.distance += state.speed * step;
-    state.progress += state.speed * step;
+    city.distance += Math.abs(state.speed) * step;
+    state.progress += Math.abs(state.speed) * step;
     updatePedestrians(city, state, step);
     updateTraffic(city, state, step);
     while (state.progress >= state.nextCheckpoint) {
@@ -419,7 +422,7 @@
       state.messageTime = 2.5;
     }
     if (state.automatic) {
-      state.gear = state.speed < 0.2 && !throttle ? 0 : logic.automaticGear(state.speed, car.maxSpeed);
+      state.gear = state.speed < -0.2 ? -1 : state.speed < 0.2 && !throttle ? 0 : logic.automaticGear(state.speed, car.maxSpeed);
     }
     state.rpm = logic.rpmFor(state.speed, state.gear, car.maxSpeed);
     const district = getDistrictAt(city.x, city.z);

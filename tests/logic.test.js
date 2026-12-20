@@ -154,6 +154,36 @@ test('free roam city driving does not apply highway curve force', () => {
   assert.equal(state.lateral, 0);
 });
 
+test('brake reverses the car and displays reverse gear', () => {
+  const state = logic.createState('comet', 'free-roam');
+  for (let frame = 0; frame < 120; frame += 1) {
+    logic.updateState(state, { brake: true }, 1 / 60);
+  }
+  assert.ok(state.speed < 0);
+  assert.equal(state.gear, -1);
+  assert.ok(state.progress < 0);
+  assert.ok(state.rpm > 900);
+});
+
+test('jet takes off, climbs, and lands with landing gear', () => {
+  const state = logic.createState('fighter-jet', 'free-roam');
+  state.speed = 100;
+  assert.equal(logic.toggleFlight(state), true);
+  for (let frame = 0; frame < 120; frame += 1) {
+    logic.updateState(state, { throttle: true, handbrake: true }, 1 / 60);
+  }
+  assert.equal(state.flying, true);
+  assert.ok(state.altitude > 0);
+  assert.equal(state.landingGear, false);
+  logic.toggleFlight(state);
+  for (let frame = 0; frame < 600; frame += 1) {
+    logic.updateState(state, { throttle: true, brake: true }, 1 / 60);
+  }
+  assert.equal(state.flying, false);
+  assert.equal(state.altitude, 0);
+  assert.equal(state.landingGear, true);
+});
+
 test('speed challenge finishes at the target speed', () => {
   const state = logic.createState(logic.CARS[0].id, 'speed-challenge');
   state.speed = logic.getCar('comet').maxSpeed;
