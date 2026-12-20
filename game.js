@@ -107,6 +107,10 @@
     left: false,
     right: false,
     handbrake: false,
+    strafeLeft: false,
+    strafeRight: false,
+    boost: false,
+    airBrake: false,
     gun: false,
     missileQueued: false
   };
@@ -504,6 +508,10 @@
     input.left = false;
     input.right = false;
     input.handbrake = false;
+    input.strafeLeft = false;
+    input.strafeRight = false;
+    input.boost = false;
+    input.airBrake = false;
     input.gun = false;
     input.missileQueued = false;
     document.querySelectorAll('[data-control].active').forEach((button) => button.classList.remove('active'));
@@ -705,8 +713,14 @@
     const jetSelected = logic.getCar(state.carId).type === 'jet';
     ui.flight.textContent = jetSelected ? `Flight: ${state.flightMode ? 'On' : 'Off'}` : 'Jet Flight';
     ui.flight.disabled = !jetSelected;
-    if (ui.weaponsStatus) ui.weaponsStatus.textContent = jetSelected ? `Guns ready · Missiles ${Number.isFinite(state.missiles) ? state.missiles : 6}` : 'Jet weapons';
-    document.querySelectorAll('[data-control="gun"], [data-control="missileQueued"]').forEach((button) => { button.disabled = !jetSelected; });
+    if (ui.weaponsStatus) {
+      const gunAmmo = Number.isFinite(state.gunAmmo) ? state.gunAmmo : 250;
+      const missileCount = Number.isFinite(state.missiles) ? state.missiles : 6;
+      const gunStatus = state.gunReloading ? `Gun reload ${(state.gunReloadTimer || 0).toFixed(1)}s` : `Gun ${gunAmmo}/250`;
+      const missileStatus = state.missileReloading ? `Missiles reload ${(state.missileReloadTimer || 0).toFixed(1)}s` : `Missiles ${missileCount}/6`;
+      ui.weaponsStatus.textContent = jetSelected ? `${gunStatus} · ${missileStatus}` : 'Jet weapons';
+    }
+    document.querySelectorAll('[data-control="gun"], [data-control="missileQueued"], [data-control="strafeLeft"], [data-control="strafeRight"], [data-control="boost"], [data-control="airBrake"]').forEach((button) => { button.disabled = !jetSelected; });
     ui.camera.textContent = `Camera: ${CAMERA_MODES[CAMERA_MODE_VALUES.indexOf(cameraMode)]}`;
     ui.photoMode.textContent = photoMode ? 'Exit Photo' : 'Photo Mode';
     ui.gameShell.classList.toggle('photo-mode', photoMode);
@@ -870,6 +884,12 @@
     KeyD: 'right',
     ArrowRight: 'right',
     Space: 'handbrake',
+    KeyQ: 'strafeLeft',
+    KeyE: 'strafeRight',
+    ShiftLeft: 'boost',
+    ShiftRight: 'boost',
+    ControlLeft: 'airBrake',
+    ControlRight: 'airBrake',
     KeyG: 'gun',
     KeyR: 'missileQueued'
   };
@@ -904,7 +924,7 @@
       toggleFlight();
       event.preventDefault();
     }
-    if (event.code === 'KeyE' && !event.repeat) {
+    if (event.code === 'KeyE' && !event.repeat && !(logic.getCar(state.carId).type === 'jet' && state.flying)) {
       interactWithLandmark();
       event.preventDefault();
     }
@@ -912,11 +932,11 @@
       logic.toggleTransmission(state);
       ensureAudio();
     }
-    if ((event.code === 'ShiftLeft' || event.code === 'ShiftRight') && started && !state.gameOver) {
+    if ((event.code === 'ShiftLeft' || event.code === 'ShiftRight') && started && !state.gameOver && !(logic.getCar(state.carId).type === 'jet' && state.flying)) {
       if (!event.repeat) logic.shiftGear(state, 1);
       event.preventDefault();
     }
-    if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && started && !state.gameOver) {
+    if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && started && !state.gameOver && !(logic.getCar(state.carId).type === 'jet' && state.flying)) {
       if (!event.repeat) logic.shiftGear(state, -1);
       event.preventDefault();
     }

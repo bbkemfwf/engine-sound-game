@@ -188,6 +188,22 @@
     addCylinder(data, [0.45, 0.18 + gearLift, length * 0.25], 0.18, 0.16, 12, dark, M.RUBBER);
     addBox(data, [0, 0.45 + gearLift, -length * 0.35], [0.12, 0.6, 0.12], dark, M.METAL);
     addCylinder(data, [0, 0.18 + gearLift, -length * 0.35], 0.16, 0.14, 12, dark, M.RUBBER);
+    const pitch = Number.isFinite(state && state.flightPitch) ? state.flightPitch : 0;
+    const bank = Number.isFinite(state && state.flightBank) ? state.flightBank : 0;
+    if (pitch || bank) {
+      const center = [0, 0.8, 0];
+      for (let index = 0; index < data.positions.length / 3; index += 1) {
+        const offset = index * 3;
+        const point = around(rotateZ(rotateX(relative([data.positions[offset], data.positions[offset + 1], data.positions[offset + 2]], center), pitch), bank), center);
+        const normal = rotateZ(rotateX([data.normals[offset], data.normals[offset + 1], data.normals[offset + 2]], pitch), bank);
+        data.positions[offset] = point[0];
+        data.positions[offset + 1] = point[1];
+        data.positions[offset + 2] = point[2];
+        data.normals[offset] = normal[0];
+        data.normals[offset + 1] = normal[1];
+        data.normals[offset + 2] = normal[2];
+      }
+    }
   }
 
   function buildCar(data, car, customization, state, logic) {

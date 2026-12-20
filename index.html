@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ultimate Racing</title>
-    <link rel="stylesheet" href="styles.css?v=25">
+    <link rel="stylesheet" href="styles.css?v=26">
   </head>
   <body class="menu-open">
     <main class="app">
       <nav id="main-menu" class="main-menu" aria-label="Main menu">
-        <p class="eyebrow">Ultimate Racing · Build 25</p>
+        <p class="eyebrow">Ultimate Racing · Build 26</p>
         <h1>Ultimate Racing</h1>
         <p>Explore the city, customize your collection, and track your career.</p>
         <div class="menu-actions">
@@ -20,7 +20,7 @@
         </div>
       </nav>
       <header class="hero">
-        <p class="eyebrow">Arcade audio driving · Build 25</p>
+        <p class="eyebrow">Arcade audio driving · Build 26</p>
         <h1>Ultimate Racing</h1>
         <p>Customize your vehicle, master the drift, and chase checkpoints in 3D.</p>
       </header>
@@ -156,6 +156,10 @@
             <button data-control="throttle" class="throttle" aria-label="Throttle" type="button">Throttle</button>
             <button data-control="gun" aria-label="Fire jet gun" type="button">Gun</button>
             <button data-control="missileQueued" aria-label="Launch jet missile" type="button">Missile</button>
+            <button data-control="strafeLeft" aria-label="Strafe jet left" type="button">Q Left</button>
+            <button data-control="strafeRight" aria-label="Strafe jet right" type="button">E Right</button>
+            <button data-control="boost" aria-label="Jet afterburner" type="button">Boost</button>
+            <button data-control="airBrake" aria-label="Jet air brake" type="button">Air brake</button>
           </div>
         </div>
       </section>
@@ -246,41 +250,42 @@
       <section class="help">
         <h2>Controls</h2>
         <ul>
-          <li><kbd>W</kbd> or <kbd>↑</kbd> throttle / jet descend</li>
-          <li><kbd>S</kbd> or <kbd>↓</kbd> brake; hold at a stop to reverse, release to stop / jet ascend</li>
-          <li><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> steer / jet sides</li>
-          <li><kbd>Space</kbd> handbrake / alternate jet ascend</li>
+          <li><kbd>W</kbd> or <kbd>↑</kbd> throttle / jet pitch down</li>
+          <li><kbd>S</kbd> or <kbd>↓</kbd> brake; hold at a stop to reverse, release to stop / jet pitch up</li>
+          <li><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> steer / bank and turn the jet</li>
+          <li><kbd>Q</kbd>/<kbd>E</kbd> strafe the jet; <kbd>E</kbd> interacts on the ground</li>
+          <li><kbd>Space</kbd> handbrake / alternate jet climb</li>
+          <li><kbd>Shift</kbd> afterburner and <kbd>Ctrl</kbd> air-brake in flight; manual gears on cars</li>
           <li><kbd>F</kbd> jet flight and landing gear</li>
-          <li><kbd>G</kbd> jet cannon and <kbd>R</kbd> missile; land to reload missiles</li>
+          <li><kbd>G</kbd> 250-round cannon and <kbd>R</kbd> missile; both reload automatically</li>
           <li><kbd>C</kbd> switch chase, hood, and cinematic cameras</li>
           <li><kbd>X</kbd> toggle automatic/manual transmission</li>
-          <li><kbd>Shift</kbd> upshift and <kbd>Ctrl</kbd> downshift in manual mode</li>
           <li><kbd>M</kbd> mute or unmute</li>
           <li><kbd>Enter</kbd> start or restart</li>
         </ul>
         <p>Checkpoints award 100 points. The fighter jet costs 1,000 points. Rain reduces grip. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
-    <script src="config.js?v=25"></script>
-    <script src="capabilities.js?v=25"></script>
-    <script src="textures.js?v=25"></script>
-    <script src="environment.js?v=25"></script>
-    <script src="shadow-map.js?v=25"></script>
-    <script src="materials.js?v=25"></script>
-    <script src="geometry.js?v=25"></script>
-    <script src="lighting.js?v=25"></script>
-    <script src="vehicles.js?v=25"></script>
-    <script src="career.js?v=25"></script>
-    <script src="logic.js?v=25"></script>
-    <script src="weapons.js?v=25"></script>
-    <script src="activities.js?v=25"></script>
-    <script src="landmarks.js?v=25"></script>
-    <script src="rain.js?v=25"></script>
-    <script src="vehicle-mesh.js?v=25"></script>
-    <script src="road-mesh.js?v=25"></script>
-    <script src="city.js?v=25"></script>
-    <script src="renderer.js?v=25"></script>
-    <script src="software-renderer.js?v=25"></script>
-    <script src="game.js?v=25"></script>
+    <script src="config.js?v=26"></script>
+    <script src="capabilities.js?v=26"></script>
+    <script src="textures.js?v=26"></script>
+    <script src="environment.js?v=26"></script>
+    <script src="shadow-map.js?v=26"></script>
+    <script src="materials.js?v=26"></script>
+    <script src="geometry.js?v=26"></script>
+    <script src="lighting.js?v=26"></script>
+    <script src="vehicles.js?v=26"></script>
+    <script src="career.js?v=26"></script>
+    <script src="logic.js?v=26"></script>
+    <script src="weapons.js?v=26"></script>
+    <script src="activities.js?v=26"></script>
+    <script src="landmarks.js?v=26"></script>
+    <script src="rain.js?v=26"></script>
+    <script src="vehicle-mesh.js?v=26"></script>
+    <script src="road-mesh.js?v=26"></script>
+    <script src="city.js?v=26"></script>
+    <script src="renderer.js?v=26"></script>
+    <script src="software-renderer.js?v=26"></script>
+    <script src="game.js?v=26"></script>
   </body>
 </html>
