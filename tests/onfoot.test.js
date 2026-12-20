@@ -41,6 +41,20 @@ test('sprinting consumes stamina and walking regenerates it', () => {
   assert.ok(state.player.stamina > drained);
 });
 
+test('jumping uses gravity and A/D strafes relative to mouse look', () => {
+  const state = footState();
+  const startX = state.player.x;
+  city.updateState(state, { right: true }, 0.05, logic);
+  assert.ok(state.player.x > startX);
+  state.player.heading = 0;
+  state.player.y = 0;
+  state.player.verticalVelocity = 0;
+  city.updateState(state, { jumpQueued: true }, 0.05, logic);
+  assert.ok(state.player.y > 0);
+  for (let frame = 0; frame < 60; frame += 1) city.updateState(state, {}, 1 / 60, logic);
+  assert.equal(state.player.y, 0);
+});
+
 test('stores sell weapons and ammo, equip items, reload, and restore stamina', () => {
   const state = footState();
   const profile = logic.createProfile();

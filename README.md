@@ -46,7 +46,7 @@ Use **Photo Mode** to stop the car, orbit the camera, zoom, adjust field of view
 
 ## On foot, stores, and navigation
 
-Press **F** to exit a regular car and walk with **WASD**; press **F** near the parked car to enter it again. **Shift** sprints and consumes stamina, which regenerates while walking. **E** talks to nearby pedestrians or opens a nearby store, **Space/G** fires the equipped weapon, **R** reloads, and **I** opens the inventory. Gun stores sell pistols, SMGs, rifles, and ammunition; supermarkets sell ammunition and energy packs that restore stamina and health. The minimap shows stores and lets you click a store or map point to receive distance and cardinal-direction guidance. Pedestrians patrol sidewalks rather than road lanes and can be talked to; combat is arcade hit detection without gore.
+Press **F** to exit a regular car and walk with **WASD**; move the mouse to look around, and press **F** near the parked car to enter it again. **Shift** sprints and consumes stamina, which regenerates while walking. **Space** jumps, **E** talks to nearby pedestrians or opens a nearby store, **G** or left-click fires the equipped weapon, **R** reloads, **1/2/3** equips owned pistols/SMGs/rifles, and **I** opens the inventory. Gun stores sell weapons and ammunition; supermarkets sell ammunition and energy packs that restore stamina and health. The minimap shows stores and lets you click a store or map point to receive distance and cardinal-direction guidance; **Tab** or the **Map** button expands it. A **Full screen** button uses the browser fullscreen API. Pedestrians patrol sidewalks rather than road lanes and can be talked to; combat is arcade hit detection without gore. The driving HUD is limited to speed, money, RPM, and vehicle health, and is hidden while on foot.
 
 ## Controls
 
@@ -57,8 +57,9 @@ Press **F** to exit a regular car and walk with **WASD**; press **F** near the p
 - **Space:** handbrake and drift; alternate jet climb
 - **Shift / Ctrl:** afterburner / air-brake in flight; upshift / downshift in manual car mode
 - **F:** enter/exit a regular car; toggle jet flight and landing gear while driving the jet
-- **On foot:** **WASD** move, **Shift** sprint, **E** talk/store, **Space/G** fire, **R** reload, **I** inventory
-- **Minimap:** click a store icon or map point to set directions
+- **On foot:** mouse look + **WASD**, **Shift** sprint, **Space** jump, **E** talk/store, **G**/left-click fire, **R** reload, **1/2/3** equip, **I** inventory
+- **Minimap:** **Tab** or **Map** expands it; click a store icon or map point to set directions
+- **Full screen:** use the **Full screen** button
 - **G / R in the jet:** fire the 250-round cannon or launch a missile; empty weapons reload automatically
 - **C:** switch chase, hood, cinematic, and cockpit cameras
 - **E while driving:** interact with nearby petrol, dealership, parking, or enterable-building landmarks

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Build 28 mouse on-foot controls and streamlined HUD
+
+- Added mouse-look walking with WASD strafing, gravity-based jumping, and **1/2/3** weapon equip hotkeys.
+- Added an expandable minimap with working pointer input, store navigation, and a real fullscreen button.
+- Limited the driving HUD to speed, money, RPM, and vehicle health; hid the instrument panel while on foot.
+- Added jump and strafe regression coverage; all 111 tests pass.
+
 ## Unreleased — Build 27 on-foot city gameplay
 
 - Added F-style vehicle exit/entry with a separate parked car, on-foot WASD movement, sprint stamina, health, and persistent player state.

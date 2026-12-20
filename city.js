@@ -821,6 +821,11 @@
       eye = [city.x - forwardX * 8, 3.4, city.z - forwardZ * 8];
       target = [city.x + forwardX * 10, 1, city.z + forwardZ * 10];
     }
+    if (state.onFoot && state.player) {
+      const jumpY = Number.isFinite(state.player.y) ? state.player.y : 0;
+      eye[1] += jumpY;
+      target[1] += jumpY;
+    }
     const parked = state.onFoot && city.parkedPosition ? city.parkedPosition : null;
     return { carX: parked ? parked.x : city.x, carZ: parked ? parked.z : city.z, angle: parked ? parked.heading : city.heading, eye, target, fov };
   }
