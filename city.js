@@ -546,6 +546,12 @@
         addQuad(data, [roadX - half, 0, segmentZ], [roadX + half, 0, segmentZ], [roadX + half, 0, nextZ], [roadX - half, 0, nextZ], roadColor);
         addQuad(data, [roadX - half - 3, 0.01, segmentZ], [roadX - half, 0.01, segmentZ], [roadX - half, 0.01, nextZ], [roadX - half - 3, 0.01, nextZ], [0.32, 0.33, 0.35]);
         addQuad(data, [roadX + half, 0.01, segmentZ], [roadX + half + 3, 0.01, segmentZ], [roadX + half + 3, 0.01, nextZ], [roadX + half, 0.01, nextZ], [0.32, 0.33, 0.35]);
+        if (hash(roadX, segmentZ, 23) > 0.78) {
+          addQuad(data, [roadX - half * 0.65, 0.035, segmentZ + 3], [roadX + half * 0.65, 0.035, segmentZ + 3], [roadX + half * 0.65, 0.035, segmentZ + 9], [roadX - half * 0.65, 0.035, segmentZ + 9], [0.07, 0.08, 0.09]);
+        }
+        if (hash(roadX, segmentZ, 29) > 0.9) {
+          addBox(data, [roadX + half * 0.45, 0.045, segmentZ + 10], [0.65, 0.04, 0.65], [0.25, 0.26, 0.28]);
+        }
       }
       for (let markZ = Math.floor(z0 / 20) * 20; markZ < z1; markZ += 20) {
         addQuad(data, [roadX - 0.12, 0.03, markZ], [roadX + 0.12, 0.03, markZ], [roadX + 0.12, 0.03, markZ + 9], [roadX - 0.12, 0.03, markZ + 9], [0.85, 0.7, 0.2]);
@@ -559,6 +565,12 @@
         addQuad(data, [segmentX, 0, roadZ - half], [nextX, 0, roadZ - half], [nextX, 0, roadZ + half], [segmentX, 0, roadZ + half], roadColor);
         addQuad(data, [segmentX, 0.01, roadZ - half - 3], [nextX, 0.01, roadZ - half - 3], [nextX, 0.01, roadZ - half], [segmentX, 0.01, roadZ - half], [0.32, 0.33, 0.35]);
         addQuad(data, [segmentX, 0.01, roadZ + half], [nextX, 0.01, roadZ + half], [nextX, 0.01, roadZ + half + 3], [segmentX, 0.01, roadZ + half + 3], [0.32, 0.33, 0.35]);
+        if (hash(segmentX, roadZ, 31) > 0.78) {
+          addQuad(data, [segmentX + 3, 0.035, roadZ - half * 0.65], [segmentX + 9, 0.035, roadZ - half * 0.65], [segmentX + 9, 0.035, roadZ + half * 0.65], [segmentX + 3, 0.035, roadZ + half * 0.65], [0.07, 0.08, 0.09]);
+        }
+        if (hash(segmentX, roadZ, 37) > 0.9) {
+          addBox(data, [segmentX + 10, 0.045, roadZ + half * 0.45], [0.65, 0.04, 0.65], [0.25, 0.26, 0.28]);
+        }
       }
       for (let markX = Math.floor(x0 / 20) * 20; markX < x1; markX += 20) {
         addQuad(data, [markX, 0.03, roadZ - 0.12], [markX + 9, 0.03, roadZ - 0.12], [markX + 9, 0.03, roadZ + 0.12], [markX, 0.03, roadZ + 0.12], [0.85, 0.7, 0.2]);
@@ -607,6 +619,7 @@
     addRoadMesh(data, city);
     const features = getNearbyFeatures(city.x, city.z);
     features.buildings.forEach((building) => {
+      addBox(data, [building.x, 0.02, building.z], [building.width + 2, 0.04, building.depth + 2], [0.02, 0.025, 0.03]);
       addBox(data, [building.x, building.height / 2, building.z], [building.width, building.height, building.depth], building.color);
       const windowColor = state.timeOfDay === 'night' ? [0.95, 0.72, 0.35] : [0.08, 0.16, 0.24];
       const strips = building.height > 40 ? 4 : 2;
@@ -614,8 +627,19 @@
         const windowY = building.height * (0.25 + index * 0.18);
         addBox(data, [building.x, windowY, building.z + building.depth / 2 + 0.08], [building.width * 0.78, Math.max(1.2, building.height * 0.06), 0.16], windowColor);
       }
+      addBox(data, [building.x - building.width * 0.42, building.height * 0.5, building.z + building.depth / 2 + 0.12], [0.18, building.height * 0.85, 0.22], [0.12, 0.14, 0.17]);
+      addBox(data, [building.x + building.width * 0.42, building.height * 0.5, building.z + building.depth / 2 + 0.12], [0.18, building.height * 0.85, 0.22], [0.12, 0.14, 0.17]);
+      addBox(data, [building.x, 1.4, building.z + building.depth / 2 + 0.18], [building.width * 0.22, 2.8, 0.35], [0.06, 0.07, 0.09]);
+      addBox(data, [building.x, building.height + 1.2, building.z], [building.width * 0.35, 2.4, building.depth * 0.35], [0.15, 0.16, 0.18]);
+      if (building.height < 35) {
+        const balconyLevels = Math.min(3, Math.max(1, Math.floor(building.height / 6)));
+        for (let level = 1; level <= balconyLevels; level += 1) {
+          addBox(data, [building.x, level * 5, building.z + building.depth / 2 + 0.35], [building.width * 0.82, 0.16, 0.7], [0.25, 0.26, 0.28]);
+        }
+      }
     });
     features.trees.forEach((tree) => {
+      addBox(data, [tree.x, 0.025, tree.z], [tree.size * 2.2, 0.04, tree.size * 2.2], [0.02, 0.04, 0.02]);
       addBox(data, [tree.x, 1.5, tree.z], [0.45, 3, 0.45], [0.25, 0.16, 0.08]);
       addBox(data, [tree.x, 3.8, tree.z], [tree.size * 2, tree.size * 2, tree.size * 2], [0.08, 0.32, 0.12]);
     });
@@ -630,6 +654,7 @@
     city.pedestrians.forEach((pedestrian) => {
       if (Math.hypot(pedestrian.x - city.x, pedestrian.z - city.z) > VIEW_DISTANCE) return;
       const stride = Math.sin(city.elapsed * pedestrian.speed * 5 + pedestrian.phase) * 0.18;
+      addBox(data, [pedestrian.x, 0.025, pedestrian.z], [0.65, 0.04, 0.45], [0.02, 0.025, 0.03]);
       addBox(data, [pedestrian.x - 0.14, 0.45 + stride, pedestrian.z], [0.18, 0.9, 0.22], [0.12, 0.14, 0.2]);
       addBox(data, [pedestrian.x + 0.14, 0.45 - stride, pedestrian.z], [0.18, 0.9, 0.22], [0.12, 0.14, 0.2]);
       addBox(data, [pedestrian.x, 1.25, pedestrian.z], [0.55, 0.75, 0.32], pedestrian.color);
@@ -639,9 +664,24 @@
       if (Math.hypot(vehicle.x - city.x, vehicle.z - city.z) > VIEW_DISTANCE) return;
       const width = vehicle.axis === 'x' ? 4 : 1.8;
       const depth = vehicle.axis === 'x' ? 1.8 : 4;
+      addBox(data, [vehicle.x, 0.025, vehicle.z], [width * 1.15, 0.04, depth * 1.15], [0.02, 0.025, 0.03]);
       addBox(data, [vehicle.x, 0.65, vehicle.z], [width, 0.7, depth], vehicle.color);
       addBox(data, [vehicle.x, 1.25, vehicle.z], [width * 0.75, 0.55, depth * 0.5], [0.06, 0.14, 0.22]);
     });
+    if (state.weather === 'rain') {
+      for (let index = 0; index < 18; index += 1) {
+        const puddleX = city.x + (hash(index, 41, 51) - 0.5) * VIEW_DISTANCE * 1.5;
+        const puddleZ = city.z + (hash(index, 43, 52) - 0.5) * VIEW_DISTANCE * 1.5;
+        if (!isRoadAt(puddleX, puddleZ)) continue;
+        addQuad(data, [puddleX - 3, 0.05, puddleZ - 1.5], [puddleX + 3, 0.05, puddleZ - 1.5], [puddleX + 3, 0.05, puddleZ + 1.5], [puddleX - 3, 0.05, puddleZ + 1.5], [0.08, 0.12, 0.16]);
+      }
+      for (let index = 0; index < 70; index += 1) {
+        const rainX = city.x + (hash(index, 47, 53) - 0.5) * VIEW_DISTANCE * 1.7;
+        const rainZ = city.z + (hash(index, 53, 54) - 0.5) * VIEW_DISTANCE * 1.7;
+        const rainY = (hash(index, 59, 55) * 12 + city.elapsed * 14) % 12;
+        addBox(data, [rainX, rainY, rainZ], [0.025, 0.9, 0.025], [0.35, 0.5, 0.65]);
+      }
+    }
     return data;
   }
 

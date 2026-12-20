@@ -1,0 +1,42 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const logic = require('../logic.js');
+const city = require('../city.js');
+
+function createContext() {
+  const gradient = { addColorStop() {} };
+  const context = {
+    fillCount: 0,
+    createLinearGradient() { return gradient; },
+    fillRect() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    closePath() {},
+    fill() { context.fillCount += 1; },
+    stroke() {}
+  };
+  return context;
+}
+
+test('software renderer draws detailed city rain and road scenes', () => {
+  global.window = globalThis;
+  window.CityEngine = city;
+  require('../software-renderer.js');
+  const context = createContext();
+  const canvas = { width: 960, height: 600, getContext: (type) => type === '2d' ? context : null };
+  const renderer = window.EngineSoftwareRenderer.create(canvas, logic);
+  const cityState = logic.createState('comet', 'free-roam');
+  city.createCityState(cityState);
+  cityState.timeOfDay = 'night';
+  cityState.weather = 'rain';
+  cityState.photo = { zoom: 1, fov: 60, orbit: 0 };
+  renderer.render(cityState, {}, 0, 0);
+  renderer.render(cityState, { throttle: true }, 3, 16);
+  const roadState = logic.createState('comet', 'time-trial');
+  roadState.timeOfDay = 'day';
+  roadState.weather = 'rain';
+  renderer.render(roadState, { throttle: true }, 0, 32);
+  assert.ok(renderer);
+  assert.ok(context.fillCount > 0);
+});

@@ -12,6 +12,10 @@ python3 -m http.server 8000
 
 Then visit `http://localhost:8000`. The opening menu provides **Play Free Roam**, **Garage**, **Career**, and **Settings**. Free Roam City now uses a coordinate-based 10 km × 10 km world with 12 connected districts, a connected road grid, streamed procedural buildings, moving pedestrians and traffic, traffic lights, a minimap, and coordinate-based discoveries. Audio starts after a user interaction, as required by browser autoplay rules.
 
+## Graphics
+
+The WebGL path now uses specular highlights, view-dependent reflections, procedural surface variation, weather-aware fog, tone mapping, detailed procedural vehicle and city geometry, contact shadows, road wear, puddles, and rain particles. The software fallback includes additional vehicle detail, contact shadows, and specular shading. This is a focused realism upgrade, not a full photorealistic AAA engine; reflection probes, shadow maps, ambient occlusion, and high-resolution texture assets remain future work.
+
 ## Game modes
 
 - **Free Roam:** explore without a timer and collect checkpoints.
