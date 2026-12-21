@@ -60,6 +60,7 @@ Press **F** to exit a regular car and walk with **WASD**: **W/S** walk forward/b
 - **On foot:** **W/S** forward/back, **A/D** turn, **Q/E** strafe, mouse look, **Shift** sprint, **Space** jump, **E** talk/store when nearby, **G**/left-click fire, **R** reload, **1/2/3** equip, **I** inventory/use items
 - **Minimap:** **Tab** or **Map** expands it; click a store icon or map point to set persistent directions and a 3D guidance line
 - **Full screen:** use the **Full screen** button
+- **Touch devices:** automatic phone/iPad mode with on-screen driving, walking, jumping, interaction, inventory, map, camera, and fullscreen buttons; drag the canvas on foot to look
 - **G / R in the jet:** fire the 250-round cannon or launch a missile; empty weapons reload automatically
 - **C:** switch chase, hood, cinematic, and cockpit cameras
 - **E while driving:** interact with nearby petrol, dealership, parking, or enterable-building landmarks
@@ -67,11 +68,11 @@ Press **F** to exit a regular car and walk with **WASD**: **W/S** walk forward/b
 - **M:** mute or unmute
 - **Enter:** start or restart
 
-Touch controls appear on touch devices and small screens.
+Phones, iPads, Android devices, and other touch devices automatically switch to touch controls; desktop browsers keep keyboard and mouse controls even in narrow windows. The touch layout includes driving pedals, walking forward/back and turning, strafing, sprinting, jumping, weapon fire/reload, interaction, vehicle entry/exit, inventory, map, camera, and fullscreen controls. On foot, drag the game canvas to look around.
 
 ## Tests
 
-The physics, modes, customization, progression, garage, unlock, open-world city, on-foot gameplay, stores, combat, navigation, jet controls, weapon reloads, steering, and 3D rain tests use Node's built-in test runner:
+The physics, modes, customization, progression, garage, unlock, open-world city, on-foot gameplay, stores, combat, navigation, device detection, jet controls, weapon reloads, steering, and 3D rain tests use Node's built-in test runner:
 
 ```bash
 node --test tests/*.test.js

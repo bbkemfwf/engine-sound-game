@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ultimate Racing</title>
-    <link rel="stylesheet" href="styles.css?v=30">
+    <link rel="stylesheet" href="styles.css?v=31">
   </head>
   <body class="menu-open">
     <main class="app">
       <nav id="main-menu" class="main-menu" aria-label="Main menu">
-        <p class="eyebrow">Ultimate Racing · Build 30</p>
+        <p class="eyebrow">Ultimate Racing · Build 31</p>
         <h1>Ultimate Racing</h1>
         <p>Explore the city, customize your collection, and track your career.</p>
         <div class="menu-actions">
@@ -20,12 +20,39 @@
         </div>
       </nav>
       <header class="hero">
-        <p class="eyebrow">Arcade audio driving · Build 30</p>
+        <p class="eyebrow">Arcade audio driving · Build 31</p>
         <h1>Ultimate Racing</h1>
         <p>Customize your vehicle, master the drift, and chase checkpoints in 3D.</p>
       </header>
       <section id="game-shell" class="game-shell" aria-label="Ultimate Racing">
         <canvas id="game" width="960" height="600" aria-label="3D racing game"></canvas>
+        <div class="touch-controls" aria-label="Touch controls">
+          <div class="steering">
+            <button data-control="left" aria-label="Steer or turn left" type="button">←</button>
+            <button data-control="right" aria-label="Steer or turn right" type="button">→</button>
+          </div>
+          <div class="pedals">
+            <button data-control="handbrake" class="handbrake" aria-label="Handbrake" type="button">Handbrake</button>
+            <button data-control="brake" aria-label="Brake or walk backward" type="button">Brake</button>
+            <button data-control="throttle" class="throttle" aria-label="Throttle or walk forward" type="button">Throttle</button>
+            <button data-control="jumpQueued" class="jump" aria-label="Jump while on foot" type="button">Jump</button>
+            <button data-control="gun" aria-label="Fire weapon" type="button">Gun</button>
+            <button data-control="missileQueued" aria-label="Launch missile or reload on foot" type="button">Missile</button>
+            <button data-control="strafeLeft" aria-label="Strafe or drift left" type="button">Left</button>
+            <button data-control="strafeRight" aria-label="Strafe or drift right" type="button">Right</button>
+            <button data-control="boost" aria-label="Sprint or jet afterburner" type="button">Boost</button>
+            <button data-control="airBrake" aria-label="Jet air brake" type="button">Air brake</button>
+          </div>
+          <div class="touch-actions" aria-label="Game actions">
+            <button data-action="interact" type="button">Interact</button>
+            <button data-action="vehicle" type="button">Exit car</button>
+            <button data-action="inventory" type="button">Inventory</button>
+            <button data-action="map" type="button">Map</button>
+            <button data-action="camera" type="button">Camera</button>
+            <button data-action="fullscreen" type="button">Full screen</button>
+          </div>
+          <p class="touch-help">Drive with the pedals. On foot: Forward/Back, arrows to turn, Sprint, Jump, and Talk / Store.</p>
+        </div>
         <div class="weather-overlay" aria-hidden="true"></div>
         <div id="debug-overlay" class="debug-overlay" hidden></div>
         <div id="overlay" class="overlay">
@@ -160,23 +187,6 @@
           <button id="photo-left" type="button">Rotate Left</button>
           <button id="photo-right" type="button">Rotate Right</button>
         </div>
-        <div class="touch-controls" aria-label="Touch controls">
-          <div class="steering">
-            <button data-control="left" aria-label="Steer left" type="button">←</button>
-            <button data-control="right" aria-label="Steer right" type="button">→</button>
-          </div>
-          <div class="pedals">
-            <button data-control="handbrake" class="handbrake" aria-label="Handbrake" type="button">Handbrake</button>
-            <button data-control="brake" aria-label="Brake" type="button">Brake</button>
-            <button data-control="throttle" class="throttle" aria-label="Throttle" type="button">Throttle</button>
-            <button data-control="gun" aria-label="Fire jet gun" type="button">Gun</button>
-            <button data-control="missileQueued" aria-label="Launch jet missile" type="button">Missile</button>
-            <button data-control="strafeLeft" aria-label="Strafe jet left" type="button">Q Left</button>
-            <button data-control="strafeRight" aria-label="Strafe jet right" type="button">E Right</button>
-            <button data-control="boost" aria-label="Jet afterburner" type="button">Boost</button>
-            <button data-control="airBrake" aria-label="Jet air brake" type="button">Air brake</button>
-          </div>
-        </div>
       </section>
       <section class="customization" aria-label="Car customization">
         <h2>Garage & Customization</h2>
@@ -283,27 +293,28 @@
         <p>Checkpoints award 100 points. The fighter jet costs 1,000 points. Rain reduces grip. Owner unlock is a local mode that unlocks everything on this device.</p>
       </section>
     </main>
-    <script src="config.js?v=30"></script>
-    <script src="capabilities.js?v=30"></script>
-    <script src="textures.js?v=30"></script>
-    <script src="environment.js?v=30"></script>
-    <script src="shadow-map.js?v=30"></script>
-    <script src="materials.js?v=30"></script>
-    <script src="geometry.js?v=30"></script>
-    <script src="lighting.js?v=30"></script>
-    <script src="vehicles.js?v=30"></script>
-    <script src="career.js?v=30"></script>
-    <script src="logic.js?v=30"></script>
-    <script src="weapons.js?v=30"></script>
-    <script src="activities.js?v=30"></script>
-    <script src="landmarks.js?v=30"></script>
-    <script src="rain.js?v=30"></script>
-    <script src="vehicle-mesh.js?v=30"></script>
-    <script src="onfoot.js?v=30"></script>
-    <script src="road-mesh.js?v=30"></script>
-    <script src="city.js?v=30"></script>
-    <script src="renderer.js?v=30"></script>
-    <script src="software-renderer.js?v=30"></script>
-    <script src="game.js?v=30"></script>
+    <script src="config.js?v=31"></script>
+    <script src="capabilities.js?v=31"></script>
+    <script src="textures.js?v=31"></script>
+    <script src="environment.js?v=31"></script>
+    <script src="shadow-map.js?v=31"></script>
+    <script src="materials.js?v=31"></script>
+    <script src="geometry.js?v=31"></script>
+    <script src="lighting.js?v=31"></script>
+    <script src="vehicles.js?v=31"></script>
+    <script src="career.js?v=31"></script>
+    <script src="logic.js?v=31"></script>
+    <script src="weapons.js?v=31"></script>
+    <script src="activities.js?v=31"></script>
+    <script src="landmarks.js?v=31"></script>
+    <script src="rain.js?v=31"></script>
+    <script src="vehicle-mesh.js?v=31"></script>
+    <script src="onfoot.js?v=31"></script>
+    <script src="road-mesh.js?v=31"></script>
+    <script src="city.js?v=31"></script>
+    <script src="renderer.js?v=31"></script>
+    <script src="software-renderer.js?v=31"></script>
+    <script src="device-input.js?v=31"></script>
+    <script src="game.js?v=31"></script>
   </body>
 </html>

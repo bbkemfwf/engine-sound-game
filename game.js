@@ -3,6 +3,9 @@
   const lighting = window.GameLighting;
   const config = window.GameConfig;
   const activities = window.Activities;
+  const inputMode = window.DeviceInput ? window.DeviceInput.detect(window.navigator, window) : 'keyboard';
+  const touchMode = inputMode === 'touch';
+  if (window.DeviceInput) window.DeviceInput.apply(document, inputMode);
   let graphicsSettings;
   try {
     graphicsSettings = config ? config.load(window.localStorage) : null;
@@ -154,6 +157,8 @@
   let photoOrbit = 0;
   let lastCareerRender = 0;
   let lastFootSave = 0;
+  let lookPointer = null;
+  let lookX = 0;
   let weather = 'clear';
   let timeOfDay = 'day';
   let rainIntensity = 0;
@@ -573,7 +578,9 @@
   function setMapExpanded(expanded) {
     mapExpanded = Boolean(expanded);
     if (ui.minimap && ui.minimap.parentElement) ui.minimap.parentElement.classList.toggle('map-open', mapExpanded);
-    if (ui.mapButton) ui.mapButton.textContent = mapExpanded ? 'Close map (Tab)' : 'Map (Tab)';
+    if (ui.mapButton) ui.mapButton.textContent = mapExpanded ? (touchMode ? 'Close map' : 'Close map (Tab)') : (touchMode ? 'Map' : 'Map (Tab)');
+    const touchMap = document.querySelector('[data-action="map"]');
+    if (touchMap) touchMap.textContent = mapExpanded ? 'Close map' : 'Map';
   }
 
   function toggleMap() {
@@ -975,9 +982,12 @@
     const jetSelected = logic.getCar(state.carId).type === 'jet';
     ui.flight.textContent = jetSelected ? `Flight: ${state.flightMode ? 'On' : 'Off'}` : 'Jet Flight';
     ui.flight.disabled = !jetSelected || state.onFoot;
-    if (ui.onFoot) ui.onFoot.textContent = state.onFoot ? 'Enter car (F)' : jetSelected ? 'Jet Flight (F)' : 'Exit car (F)';
-    if (ui.inventoryButton) ui.inventoryButton.disabled = !state.onFoot;
-    if (ui.interact) ui.interact.textContent = state.onFoot ? 'Talk / Store (E)' : 'Interact (E)';
+    if (ui.onFoot) ui.onFoot.textContent = state.onFoot ? (touchMode ? 'Enter car' : 'Enter car (F)') : jetSelected ? (touchMode ? 'Jet Flight' : 'Jet Flight (F)') : (touchMode ? 'Exit car' : 'Exit car (F)');
+    if (ui.inventoryButton) {
+      ui.inventoryButton.disabled = !state.onFoot;
+      ui.inventoryButton.textContent = touchMode ? 'Inventory' : 'Inventory (I)';
+    }
+    if (ui.interact) ui.interact.textContent = state.onFoot ? (touchMode ? 'Talk / Store' : 'Talk / Store (E)') : (touchMode ? 'Interact' : 'Interact (E)');
     if (ui.weaponsStatus) {
       if (state.onFoot && window.OnFoot) {
         window.OnFoot.ensureState(state);
@@ -993,8 +1003,24 @@
       }
     }
     document.querySelectorAll('[data-control="gun"], [data-control="missileQueued"]').forEach((button) => { button.disabled = !(jetSelected || state.onFoot); });
+    document.querySelectorAll('[data-control="jumpQueued"]').forEach((button) => { button.disabled = !state.onFoot; });
+    if (ui.fireGun) ui.fireGun.textContent = touchMode ? 'Fire' : 'Gun (G)';
+    if (ui.fireMissile) ui.fireMissile.textContent = state.onFoot ? 'Reload' : touchMode ? 'Missile' : 'Missile (R)';
+    document.querySelectorAll('.touch-controls [data-control="gun"]').forEach((button) => { button.textContent = state.onFoot ? 'Fire' : 'Gun'; });
+    document.querySelectorAll('.touch-controls [data-control="missileQueued"]').forEach((button) => { button.textContent = state.onFoot ? 'Reload' : 'Missile'; });
+    document.querySelectorAll('.touch-controls [data-control="throttle"]').forEach((button) => { button.textContent = state.onFoot ? 'Forward' : 'Throttle'; });
+    document.querySelectorAll('.touch-controls [data-control="brake"]').forEach((button) => { button.textContent = state.onFoot ? 'Back' : 'Brake'; });
+    document.querySelectorAll('.touch-controls [data-control="boost"]').forEach((button) => { button.textContent = state.onFoot ? 'Sprint' : 'Boost'; });
+    document.querySelectorAll('.touch-controls [data-control="strafeLeft"]').forEach((button) => { button.textContent = state.onFoot ? 'Strafe L' : 'Drift L'; });
+    document.querySelectorAll('.touch-controls [data-control="strafeRight"]').forEach((button) => { button.textContent = state.onFoot ? 'Strafe R' : 'Drift R'; });
+    const touchVehicle = document.querySelector('[data-action="vehicle"]');
+    if (touchVehicle) touchVehicle.textContent = state.onFoot ? 'Enter car' : jetSelected ? 'Jet Flight' : 'Exit car';
+    const touchInteract = document.querySelector('[data-action="interact"]');
+    if (touchInteract) touchInteract.textContent = state.onFoot ? 'Talk / Store' : 'Interact';
     document.querySelectorAll('[data-control="boost"]').forEach((button) => { button.disabled = !jetSelected && !state.onFoot; });
-    document.querySelectorAll('[data-control="strafeLeft"], [data-control="strafeRight"], [data-control="airBrake"]').forEach((button) => { button.disabled = !jetSelected || state.onFoot; });
+    document.querySelectorAll('[data-control="strafeLeft"], [data-control="strafeRight"]').forEach((button) => { button.disabled = !jetSelected && !state.onFoot; });
+    document.querySelectorAll('[data-control="airBrake"]').forEach((button) => { button.disabled = !jetSelected || state.onFoot; });
+    document.querySelectorAll('.touch-controls [data-control="handbrake"]').forEach((button) => { button.disabled = state.onFoot; });
     ui.camera.textContent = `Camera: ${CAMERA_MODES[CAMERA_MODE_VALUES.indexOf(cameraMode)]}`;
     ui.photoMode.textContent = photoMode ? 'Exit Photo' : 'Photo Mode';
     ui.gameShell.classList.toggle('photo-mode', photoMode);
@@ -1048,7 +1074,7 @@
       ui.overlaySubtitle.textContent = 'Choose a mode and press Start';
     } else if (state.gameOver) {
       ui.overlayTitle.textContent = state.message === 'Time up!' ? 'TIME UP' : 'FINISH';
-      ui.overlaySubtitle.textContent = state.reward > 0 ? `Reward: $${state.reward}` : 'Press Enter or Restart';
+      ui.overlaySubtitle.textContent = state.reward > 0 ? `Reward: $${state.reward}` : (touchMode ? 'Tap Restart' : 'Press Enter or Restart');
     }
     let message = state.message;
     if (!started) message = 'Choose a mode and press Start';
@@ -1270,16 +1296,26 @@
     gameCanvas.addEventListener('pointerdown', (event) => {
       if (!state.onFoot || !started || storeOpen || inventoryOpen) return;
       input.fireQueued = true;
+      lookPointer = event.pointerId;
+      lookX = Number.isFinite(event.clientX) ? event.clientX : 0;
+      if (gameCanvas.setPointerCapture) gameCanvas.setPointerCapture(event.pointerId);
       ensureAudio();
       event.preventDefault();
     });
     gameCanvas.addEventListener('pointermove', (event) => {
-      if (!state.onFoot || !started || storeOpen || inventoryOpen) return;
-      const delta = Number.isFinite(event.movementX) ? event.movementX : 0;
-      if (!delta || !state.player) return;
+      if (!state.onFoot || !started || storeOpen || inventoryOpen || !state.player) return;
+      const clientDelta = lookPointer !== null && event.pointerId === lookPointer && Number.isFinite(event.clientX) ? event.clientX - lookX : 0;
+      const delta = Number.isFinite(event.movementX) && event.movementX ? event.movementX : clientDelta;
+      if (lookPointer !== null && event.pointerId === lookPointer) lookX = Number.isFinite(event.clientX) ? event.clientX : lookX;
+      if (!delta) return;
       state.player.heading += delta * 0.0025;
       if (state.city) state.city.heading = state.player.heading;
     });
+    const releaseLook = (event) => {
+      if (lookPointer !== null && event.pointerId === lookPointer) lookPointer = null;
+    };
+    gameCanvas.addEventListener('pointerup', releaseLook);
+    gameCanvas.addEventListener('pointercancel', releaseLook);
   }
   if (ui.minimap) {
     ui.minimap.addEventListener('click', (event) => {
@@ -1325,6 +1361,18 @@
     button.addEventListener('pointerup', release);
     button.addEventListener('pointercancel', release);
     button.addEventListener('pointerleave', release);
+  });
+
+  document.querySelectorAll('[data-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const action = button.dataset.action;
+      if (action === 'interact') interactWithLandmark();
+      else if (action === 'vehicle') toggleVehicleOrFlight();
+      else if (action === 'inventory') toggleInventory();
+      else if (action === 'map') toggleMap();
+      else if (action === 'camera') cycleCamera();
+      else if (action === 'fullscreen') toggleFullscreen();
+    });
   });
 
   ui.menuPlay.addEventListener('click', startFromMenu);
