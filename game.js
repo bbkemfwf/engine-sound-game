@@ -575,6 +575,15 @@
     updateUI();
   }
 
+  function setTouchSecondary(open) {
+    const panel = document.getElementById('touch-secondary');
+    if (panel) panel.hidden = !open;
+    document.querySelectorAll('[data-action="toggle-secondary"]').forEach((button) => {
+      button.setAttribute('aria-expanded', String(open));
+      button.textContent = open ? 'Close' : 'More';
+    });
+  }
+
   function setMapExpanded(expanded) {
     mapExpanded = Boolean(expanded);
     if (ui.minimap && ui.minimap.parentElement) ui.minimap.parentElement.classList.toggle('map-open', mapExpanded);
@@ -608,6 +617,7 @@
 
   function closePanels() {
     setMapExpanded(false);
+    setTouchSecondary(false);
     storeOpen = false;
     inventoryOpen = false;
     activeStore = null;
@@ -1014,9 +1024,9 @@
     document.querySelectorAll('.touch-controls [data-control="strafeLeft"]').forEach((button) => { button.textContent = state.onFoot ? 'Strafe L' : 'Drift L'; });
     document.querySelectorAll('.touch-controls [data-control="strafeRight"]').forEach((button) => { button.textContent = state.onFoot ? 'Strafe R' : 'Drift R'; });
     const touchVehicle = document.querySelector('[data-action="vehicle"]');
-    if (touchVehicle) touchVehicle.textContent = state.onFoot ? 'Enter car' : jetSelected ? 'Jet Flight' : 'Exit car';
+    if (touchVehicle) touchVehicle.textContent = state.onFoot ? 'Enter' : jetSelected ? 'Fly' : 'Exit';
     const touchInteract = document.querySelector('[data-action="interact"]');
-    if (touchInteract) touchInteract.textContent = state.onFoot ? 'Talk / Store' : 'Interact';
+    if (touchInteract) touchInteract.textContent = 'Use';
     document.querySelectorAll('[data-control="boost"]').forEach((button) => { button.disabled = !jetSelected && !state.onFoot; });
     document.querySelectorAll('[data-control="strafeLeft"], [data-control="strafeRight"]').forEach((button) => { button.disabled = !jetSelected && !state.onFoot; });
     document.querySelectorAll('[data-control="airBrake"]').forEach((button) => { button.disabled = !jetSelected || state.onFoot; });
@@ -1366,7 +1376,10 @@
   document.querySelectorAll('[data-action]').forEach((button) => {
     button.addEventListener('click', () => {
       const action = button.dataset.action;
-      if (action === 'interact') interactWithLandmark();
+      if (action === 'toggle-secondary') {
+        const panel = document.getElementById('touch-secondary');
+        setTouchSecondary(Boolean(panel && panel.hidden));
+      } else if (action === 'interact') interactWithLandmark();
       else if (action === 'vehicle') toggleVehicleOrFlight();
       else if (action === 'inventory') toggleInventory();
       else if (action === 'map') toggleMap();
