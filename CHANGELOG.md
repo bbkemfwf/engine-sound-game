@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Build 31 phone and iPad controls
+
+- Added automatic phone, iPad, Android, and touch-device detection with explicit touch versus keyboard modes.
+- Added responsive touch driving, walking, strafing, sprinting, jumping, weapon, interaction, vehicle, inventory, map, camera, and fullscreen controls.
+- Added touch-drag canvas look while preserving mouse-look and keyboard controls on computers.
+- Added device-detection and mode-switching tests; all 122 tests pass.
+
 ## Unreleased — Build 30 map-wide streamed stores
 
 - Added deterministic shop generation throughout city blocks as the player explores, instead of relying only on fixed store locations.
