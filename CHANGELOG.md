@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Build 32 reference-inspired phone controls
+
+- Added an overlaid phone/iPad layout with bottom-left steering arrows, a large turquoise Go pedal, and right-side actions based on the uploaded references.
+- Added a More/Close panel for secondary weapons, jumping, strafing, sprinting, inventory, camera, and fullscreen controls without removing existing touch functionality.
+- Kept automatic touch detection and desktop keyboard/mouse behavior unchanged; added layout regression coverage. All 123 tests pass.
+
 ## Unreleased — Build 31 phone and iPad controls
 
 - Added automatic phone, iPad, Android, and touch-device detection with explicit touch versus keyboard modes.

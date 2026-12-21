@@ -316,52 +316,142 @@ canvas {
   background: #fb923c;
 }
 
+.game-view {
+  position: relative;
+  width: 100%;
+}
+
 .touch-controls {
   display: none;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px;
-  border-top: 1px solid #1e293b;
-  background: #0f172a;
 }
 
 body[data-input-mode="touch"] .touch-controls {
-  display: flex;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: block;
+  padding: 12px;
+  background: linear-gradient(180deg, transparent 55%, rgba(2, 6, 23, 0.28));
+  pointer-events: none;
 }
 
 body[data-input-mode="keyboard"] .touch-controls,
+body.menu-open .touch-controls,
 .touch-controls[hidden] {
   display: none !important;
 }
 
-.steering,
-.pedals,
-.touch-actions {
+body[data-input-mode="touch"] .steering,
+body[data-input-mode="touch"] .pedals,
+body[data-input-mode="touch"] .touch-actions,
+body[data-input-mode="touch"] .touch-secondary {
+  position: absolute;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  width: 100%;
 }
 
-.pedals,
-.touch-actions {
-  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+body[data-input-mode="touch"] .touch-steering {
+  left: 14px;
+  bottom: 14px;
+  grid-template-columns: repeat(2, 64px);
+}
+
+body[data-input-mode="touch"] .touch-pedals {
+  right: 14px;
+  bottom: 14px;
+  grid-template-columns: 64px 104px;
+  align-items: end;
+}
+
+body[data-input-mode="touch"] .touch-actions {
+  top: 50%;
+  right: 14px;
+  grid-template-columns: 64px;
+  transform: translateY(-50%);
+}
+
+body[data-input-mode="touch"] .touch-secondary {
+  top: 50%;
+  left: 50%;
+  z-index: 6;
+  grid-template-columns: repeat(2, minmax(72px, 1fr));
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #475569;
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.96);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+body[data-input-mode="touch"] .touch-secondary[hidden] {
+  display: none !important;
 }
 
 .touch-controls button {
   min-width: 0;
-  min-height: 48px;
+  min-height: 44px;
   padding: 8px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.65);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
   touch-action: none;
   user-select: none;
-  font-size: 0.82rem;
+  pointer-events: auto;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.touch-controls .touch-arrow {
+  min-height: 64px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.72);
+  font-size: 2rem;
+}
+
+.touch-controls .touch-brake {
+  min-height: 54px;
+}
+
+.touch-controls .touch-throttle {
+  min-height: 72px;
+  border: 2px solid #67e8f9;
+  border-radius: 18px;
+  background: #06b6d4;
+  color: #082f49;
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.45);
+  font-size: 1.25rem;
+}
+
+.touch-controls .touch-actions button {
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 0.7rem;
+}
+
+.touch-controls .touch-more,
+.touch-controls .touch-secondary-close {
+  border-color: #fb923c;
+}
+
+.touch-controls .touch-secondary-close {
+  grid-column: 1 / -1;
 }
 
 .touch-help {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  max-width: 55%;
   margin: 0;
-  color: #94a3b8;
-  font-size: 0.75rem;
-  text-align: center;
+  color: #cbd5e1;
+  font-size: 0.68rem;
+  text-align: left;
+  pointer-events: none;
 }
 
 body[data-input-mode="touch"] #game {
@@ -372,11 +462,44 @@ body[data-input-mode="touch"] #game {
 .touch-controls button:active {
   border-color: #22d3ee;
   background: #155e75;
+  color: #f8fafc;
 }
 
-.touch-controls .throttle {
-  border-color: #fb923c;
-  background: #9a3412;
+.touch-controls .touch-throttle:active {
+  background: #22d3ee;
+}
+
+@media (max-width: 700px), (max-height: 500px) {
+  body[data-input-mode="touch"] .touch-actions {
+    top: 10px;
+    right: 10px;
+    grid-template-columns: repeat(2, 56px);
+    transform: none;
+  }
+
+  body[data-input-mode="touch"] .touch-steering {
+    left: 10px;
+    bottom: 10px;
+    grid-template-columns: repeat(2, 56px);
+  }
+
+  body[data-input-mode="touch"] .touch-pedals {
+    right: 10px;
+    bottom: 10px;
+    grid-template-columns: 56px 88px;
+  }
+
+  .touch-controls .touch-arrow {
+    min-height: 56px;
+  }
+
+  .touch-controls .touch-throttle {
+    min-height: 62px;
+  }
+
+  .touch-help {
+    display: none;
+  }
 }
 
 .help {
