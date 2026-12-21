@@ -33,6 +33,21 @@ test('userAgentData mobile flag is honored', () => {
   assert.equal(deviceInput.detect({ userAgent: desktopAgent, userAgentData: { mobile: true }, maxTouchPoints: 0 }, windowWith()), 'touch');
 });
 
+test('preventTextCallout blocks copy events and optional touchstart without blocking action clicks', () => {
+  const listeners = {};
+  const element = { draggable: true, addEventListener(type, handler) { listeners[type] = handler; } };
+  deviceInput.preventTextCallout(element, true);
+  assert.equal(element.draggable, false);
+  ['contextmenu', 'selectstart', 'copy', 'cut', 'touchstart'].forEach((type) => {
+    let prevented = false;
+    listeners[type]({ cancelable: true, preventDefault() { prevented = true; } });
+    assert.equal(prevented, true, type);
+  });
+  const actionListeners = {};
+  deviceInput.preventTextCallout({ addEventListener(type, handler) { actionListeners[type] = handler; } }, false);
+  assert.equal(actionListeners.touchstart, undefined);
+});
+
 test('apply switches body mode and touch-control visibility', () => {
   const classes = new Set();
   const controls = { hidden: true };

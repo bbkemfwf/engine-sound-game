@@ -68,7 +68,7 @@ Press **F** to exit a regular car and walk with **WASD**: **W/S** walk forward/b
 - **M:** mute or unmute
 - **Enter:** start or restart
 
-Phones, iPads, Android devices, and other touch devices automatically switch to an overlaid touch layout inspired by the uploaded references: steering arrows at the bottom left, a large turquoise **Go** pedal at the bottom right, and right-side actions. **More** opens secondary controls for weapons, jumping, strafing, sprinting, inventory, camera, and fullscreen. Desktop browsers keep keyboard and mouse controls even in narrow windows. On foot, drag the game canvas to look around.
+Phones, iPads, Android devices, and other touch devices automatically switch to an overlaid touch layout inspired by the uploaded references: steering arrows at the bottom left, a large turquoise **Go** pedal at the bottom right, and right-side actions. **More** opens secondary controls for weapons, jumping, strafing, sprinting, inventory, camera, and fullscreen. Touch callouts, text selection, copy menus, and accidental duplicated throttle feedback are disabled; pedals remain active until release even if the finger moves. Desktop browsers keep keyboard and mouse controls even in narrow windows. On foot, drag the game canvas to look around.
 
 ## Tests
 

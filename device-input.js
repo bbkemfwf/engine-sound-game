@@ -32,5 +32,18 @@
     if (controls) controls.hidden = inputMode !== 'touch';
   }
 
-  return { detect, apply };
+  function preventTextCallout(element, preventTouchStart = false) {
+    if (!element || typeof element.addEventListener !== 'function') return;
+    element.draggable = false;
+    ['contextmenu', 'selectstart', 'copy', 'cut'].forEach((type) => {
+      element.addEventListener(type, (event) => event.preventDefault());
+    });
+    if (preventTouchStart) {
+      element.addEventListener('touchstart', (event) => {
+        if (event.cancelable) event.preventDefault();
+      }, { passive: false });
+    }
+  }
+
+  return { detect, apply, preventTextCallout };
 });
