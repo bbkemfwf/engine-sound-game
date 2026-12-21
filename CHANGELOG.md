@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Build 34 European road rules and building stores
+
+- Added map-wide right-side driving rules, district and major-road speed limits, roadside signs, wrong-side/overspeed warnings, and profile-money fines.
+- Corrected AI traffic to use right-hand lanes throughout the road grid.
+- Linked stores to nearby building doors with enter/exit physics, collision-enabled aisles and shelves, seller NPCs, interior rendering, and safe outdoor save restoration.
+- Expanded food catalogs and added running, trail, and racing shoe upgrades with real stamina/XP effects.
+- Added road-rule, AI-lane, fine-integration, interior-physics, seller-shopping, and upgrade tests; all 133 tests pass.
+
 ## Unreleased — Build 33 reliable iPad touch buttons
 
 - Disabled iPad Safari text callouts, selection magnifiers, copy/cut menus, and touch highlighting on game controls.
