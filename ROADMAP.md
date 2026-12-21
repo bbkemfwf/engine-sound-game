@@ -69,7 +69,7 @@ Implemented in this branch:
 ## On-foot gameplay
 
 - F-style vehicle exit/entry with a separate parked car, mouse-look WASD movement, gravity jumping, sprint stamina, health, weapon hotkeys, and persistent inventory/position saves.
-- Automatic phone/iPad touch-mode detection with reference-inspired overlaid steering, turquoise throttle, right-side actions, a More panel for secondary controls, canvas look, and unchanged keyboard/mouse mode on computers.
+- Automatic phone/iPad touch-mode detection with reference-inspired overlaid steering, turquoise throttle, right-side actions, a More panel for secondary controls, canvas look, reliable press/release input, disabled iOS callouts/copy selection, and unchanged keyboard/mouse mode on computers.
 - Pistol, SMG, and rifle inventory with magazines, reserve ammunition, reloading, gun stores, supermarkets, and energy packs.
 - Data-driven catalogs for grocery, supermarket, hypermarket, convenience, specialty food/drink, farmers market, department, home-improvement/electronics/office-supply big-box, warehouse/discount/outlet, specialty retail (including jewelry and sporting goods), boutique/concept/flagship, furniture/appliance showroom, thrift/consignment/pawn, pop-up, kiosk, and duty-free stores.
 - Map-wide shop coverage in every district plus deterministic streamed shops in nearby city blocks, with cached placement, sidewalk/building validation, stable IDs, real interactions, and minimap navigation.

@@ -1018,7 +1018,7 @@
     if (ui.fireMissile) ui.fireMissile.textContent = state.onFoot ? 'Reload' : touchMode ? 'Missile' : 'Missile (R)';
     document.querySelectorAll('.touch-controls [data-control="gun"]').forEach((button) => { button.textContent = state.onFoot ? 'Fire' : 'Gun'; });
     document.querySelectorAll('.touch-controls [data-control="missileQueued"]').forEach((button) => { button.textContent = state.onFoot ? 'Reload' : 'Missile'; });
-    document.querySelectorAll('.touch-controls [data-control="throttle"]').forEach((button) => { button.textContent = state.onFoot ? 'Forward' : 'Throttle'; });
+    document.querySelectorAll('.touch-controls [data-control="throttle"]').forEach((button) => { button.textContent = state.onFoot ? 'Forward' : 'Go'; });
     document.querySelectorAll('.touch-controls [data-control="brake"]').forEach((button) => { button.textContent = state.onFoot ? 'Back' : 'Brake'; });
     document.querySelectorAll('.touch-controls [data-control="boost"]').forEach((button) => { button.textContent = state.onFoot ? 'Sprint' : 'Boost'; });
     document.querySelectorAll('.touch-controls [data-control="strafeLeft"]').forEach((button) => { button.textContent = state.onFoot ? 'Strafe L' : 'Drift L'; });
@@ -1355,26 +1355,39 @@
     }
   });
 
+  document.querySelectorAll('.touch-controls button').forEach((button) => {
+    if (window.DeviceInput && window.DeviceInput.preventTextCallout) {
+      window.DeviceInput.preventTextCallout(button, button.hasAttribute('data-control'));
+    }
+  });
+
   document.querySelectorAll('[data-control]').forEach((button) => {
     const control = button.dataset.control;
-    const release = () => {
+    let activePointer = null;
+    const release = (event) => {
+      if (event && activePointer !== null && event.pointerId !== activePointer) return;
+      activePointer = null;
       input[control] = false;
       button.classList.remove('active');
     };
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       ensureAudio();
+      activePointer = event.pointerId;
       input[control] = true;
       button.classList.add('active');
-      button.setPointerCapture(event.pointerId);
+      if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
     });
     button.addEventListener('pointerup', release);
     button.addEventListener('pointercancel', release);
-    button.addEventListener('pointerleave', release);
+    button.addEventListener('lostpointercapture', release);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
   });
 
   document.querySelectorAll('[data-action]').forEach((button) => {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
       const action = button.dataset.action;
       if (action === 'toggle-secondary') {
         const panel = document.getElementById('touch-secondary');

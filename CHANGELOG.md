@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Build 33 reliable iPad touch buttons
+
+- Disabled iPad Safari text callouts, selection magnifiers, copy/cut menus, and touch highlighting on game controls.
+- Hardened pointer capture and release handling so driving pedals do not stick when fingers move or leave a button.
+- Kept action-button clicks working and ensured the touch layout contains one throttle control; refreshed Build 33 assets.
+- Added callout/copy and single-throttle regression coverage; all 124 tests pass.
+
 ## Unreleased — Build 32 reference-inspired phone controls
 
 - Added an overlaid phone/iPad layout with bottom-left steering arrows, a large turquoise Go pedal, and right-side actions based on the uploaded references.

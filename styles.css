@@ -333,6 +333,19 @@ body[data-input-mode="touch"] .touch-controls {
   padding: 12px;
   background: linear-gradient(180deg, transparent 55%, rgba(2, 6, 23, 0.28));
   pointer-events: none;
+  touch-action: none;
+}
+
+body[data-input-mode="touch"] .touch-controls,
+body[data-input-mode="touch"] .touch-controls * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body[data-input-mode="touch"] .touch-controls ::selection {
+  background: transparent;
 }
 
 body[data-input-mode="keyboard"] .touch-controls,
