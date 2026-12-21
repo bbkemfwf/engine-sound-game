@@ -16,9 +16,13 @@
   const VehicleMesh = root.VehicleMesh || (typeof require === 'function' ? require('./vehicle-mesh.js') : null);
   const Weapons = root.JetWeapons || (typeof require === 'function' ? require('./weapons.js') : null);
   const OnFoot = root.OnFoot || (typeof require === 'function' ? require('./onfoot.js') : null);
+  const RoadRules = root.RoadRules || (typeof require === 'function' ? require('./road-rules.js') : null);
+  const StoreInteriors = root.StoreInteriors || (typeof require === 'function' ? require('./store-interiors.js') : null);
   const Logic = root.EngineLogic || (typeof require === 'function' ? require('./logic.js') : null);
   if (!CareerData) throw new Error('Career data failed to load');
   if (!Rain) throw new Error('Rain data failed to load');
+  if (!RoadRules) throw new Error('Road rules failed to load');
+  if (!StoreInteriors) throw new Error('Store interiors failed to load');
   if (!Geometry || !Materials || !Config || !Activities || !Landmarks || !VehicleMesh || !Weapons || !OnFoot || !Logic) throw new Error('Graphics data failed to load');
   const M = Materials.MATERIALS;
   const AI_VEHICLES = Logic.CARS.filter((car) => car.type !== 'jet');
@@ -320,7 +324,7 @@
       const road = Math.round((vertical ? district.minX + hash(index, 67, 12) * (district.maxX - district.minX) : district.minZ + hash(index, 67, 12) * (district.maxZ - district.minZ)) / BLOCK_SIZE) * BLOCK_SIZE;
       const along = vertical ? district.minZ + hash(index, 71, 13) * (district.maxZ - district.minZ) : district.minX + hash(index, 71, 13) * (district.maxX - district.minX);
       const direction = hash(index, 73, 14) > 0.5 ? 1 : -1;
-      const lane = direction * (ROAD_HALF_WIDTH * 0.45);
+      const lane = vertical ? direction * (ROAD_HALF_WIDTH * 0.45) : -direction * (ROAD_HALF_WIDTH * 0.45);
       const car = index % 4 === 0 && preferredCars.length ? preferredCars[Math.floor(index / 4) % preferredCars.length] : AI_VEHICLES[(index * 11) % AI_VEHICLES.length];
       const customization = {
         ...Logic.createCustomization(),
@@ -414,7 +418,11 @@
       parked: false,
       inTunnel: false,
       collisionCooldown: 0,
-      buildingCollisionCooldown: 0
+      buildingCollisionCooldown: 0,
+      roadRules: RoadRules.createState(),
+      roadFine: 0,
+      insideStore: null,
+      storeReturnPosition: null
     };
     city.pedestrians.forEach((pedestrian) => normalizePedestrian(pedestrian));
     city.pedestrians.forEach((pedestrian) => wrapAgent(pedestrian, city));
@@ -451,7 +459,7 @@
       placePedestrian(agent, road, (Math.floor(along / BLOCK_SIZE) + 0.5) * BLOCK_SIZE);
       return;
     }
-    const lane = agent.direction * (ROAD_HALF_WIDTH * 0.45);
+    const lane = agent.axis === 'z' ? agent.direction * (ROAD_HALF_WIDTH * 0.45) : -agent.direction * (ROAD_HALF_WIDTH * 0.45);
     if (agent.axis === 'z') {
       agent.x = clamp(road + lane, 5, CITY_SIZE - 5);
       agent.z = clamp(along, 5, CITY_SIZE - 5);
@@ -596,9 +604,63 @@
     });
   }
 
+  function enterStore(state, store) {
+    const city = state.city;
+    if (!city || !store || !store.interior || city.insideStore) return false;
+    if (!state.onFoot) {
+      state.message = 'Exit your vehicle before entering the store';
+      state.messageTime = 2;
+      return false;
+    }
+    const door = store.door || store;
+    if (Math.hypot(city.x - door.x, city.z - door.z) > 8) {
+      state.message = 'Go to the store door first';
+      state.messageTime = 2;
+      return false;
+    }
+    city.storeReturnPosition = { x: city.x, z: city.z, heading: city.heading };
+    city.insideStore = { ...store.interior, store };
+    city.x = store.interior.entry.x;
+    city.z = store.interior.entry.z;
+    city.heading = Math.PI;
+    state.player.x = city.x;
+    state.player.z = city.z;
+    state.player.heading = city.heading;
+    state.player.y = 0;
+    state.player.verticalVelocity = 0;
+    state.speed = 0;
+    state.message = `Entered ${store.name} — walk to the seller`;
+    state.messageTime = 3;
+    return true;
+  }
+
+  function exitStore(state) {
+    const city = state.city;
+    if (!city || !city.insideStore) return false;
+    const store = city.insideStore.store;
+    const returnPosition = city.storeReturnPosition || { x: (store.door || store).x, z: (store.door || store).z, heading: city.heading };
+    city.insideStore = null;
+    city.storeReturnPosition = null;
+    city.x = returnPosition.x;
+    city.z = returnPosition.z;
+    city.heading = returnPosition.heading;
+    state.player.x = city.x;
+    state.player.z = city.z;
+    state.player.heading = city.heading;
+    state.speed = 0;
+    state.message = `Exited ${store.name}`;
+    state.messageTime = 2;
+    return true;
+  }
+
   function interactWithLandmark(state) {
     const city = state.city;
     if (!city) return null;
+    if (city.insideStore) {
+      const store = city.insideStore.store;
+      exitStore(state);
+      return store;
+    }
     if (city.insideLandmark) {
       const landmark = Landmarks.getLandmark(city.insideLandmark);
       city.insideLandmark = null;
@@ -643,7 +705,8 @@
     if (!state.city) createCityState(state);
     const city = state.city;
     if (state.onFoot) {
-      OnFoot.updateState(state, input, dt, logic, { CITY_SIZE, VIEW_DISTANCE, collidesWithBuilding, isRoadAt, isSidewalkAt, updateAmbient });
+      const cityEngine = city.insideStore ? StoreInteriors.getEngine(city.insideStore) : { CITY_SIZE, VIEW_DISTANCE, collidesWithBuilding, isRoadAt, isSidewalkAt, updateAmbient };
+      OnFoot.updateState(state, input, dt, logic, cityEngine);
       return state;
     }
     if (city.parked || city.insideLandmark) {
@@ -759,6 +822,24 @@
       city.district = district.name;
       state.message = `Entering ${district.name}`;
       state.messageTime = 2.5;
+    }
+    if (!airborne && state.mode === 'free-roam') {
+      const evaluation = RoadRules.evaluate({
+        x: city.x,
+        z: city.z,
+        speed: state.speed,
+        heading: city.heading,
+        road,
+        districtId: district.id,
+        major: road.major
+      });
+      const ruleUpdate = RoadRules.update(city.roadRules, evaluation, step);
+      city.roadRules = ruleUpdate.state;
+      if (ruleUpdate.fine) city.roadFine = (city.roadFine || 0) + ruleUpdate.fine;
+      if (ruleUpdate.message) {
+        state.message = ruleUpdate.message;
+        state.messageTime = 2.5;
+      }
     }
     state.messageTime = Math.max(0, state.messageTime - step);
     return state;
@@ -1111,11 +1192,42 @@
     addBox(data, [vehicle.x, 0.025, vehicle.z], [shadowWidth * 1.15, 0.04, shadowDepth * 1.15], [0.02, 0.025, 0.03], M.GROUND);
   }
 
+  function addRoadRuleSigns(data, city) {
+    const spacing = 500;
+    const minX = Math.floor((city.x - VIEW_DISTANCE) / spacing) * spacing;
+    const maxX = city.x + VIEW_DISTANCE;
+    const minZ = Math.floor((city.z - VIEW_DISTANCE) / spacing) * spacing;
+    const maxZ = city.z + VIEW_DISTANCE;
+    for (let x = minX; x <= maxX; x += spacing) {
+      for (let z = minZ; z <= maxZ; z += spacing) {
+        const signX = x + 10;
+        const signZ = z + 10;
+        if (signX < 10 || signZ < 10 || signX > CITY_SIZE - 10 || signZ > CITY_SIZE - 10) continue;
+        if (!isSidewalkAt(signX, signZ) || collidesWithBuilding(signX, signZ)) continue;
+        const district = getDistrictAt(signX, signZ);
+        const limit = RoadRules.speedLimit(district.id, true);
+        addBox(data, [signX, 2, signZ], [0.25, 4, 0.25], [0.3, 0.32, 0.36], M.METAL);
+        addBox(data, [signX, 4.3, signZ], [3.4, 2.4, 0.18], [0.75, 0.08, 0.08], M.PAINT_METALLIC);
+        addBox(data, [signX, 4.3, signZ - 0.12], [2.8, 1.8, 0.12], [0.95, 0.95, 0.9], M.EMISSIVE);
+        addBox(data, [signX, 4.3, signZ - 0.2], [1.4, 0.25, 0.08], [0.05, 0.2, 0.7], M.GLASS);
+        const pips = clamp(Math.round(limit / 20), 1, 6);
+        for (let pip = 0; pip < pips; pip += 1) {
+          addBox(data, [signX - 1 + pip * 0.4, 3.65, signZ - 0.2], [0.22, 0.22, 0.08], [0.95, 0.45, 0.08], M.EMISSIVE);
+        }
+      }
+    }
+  }
+
   function buildWorldMesh(state, time = 0) {
     const data = emptyData();
     const city = state.city;
     if (!city) return data;
     city.timeOfDay = state.timeOfDay;
+    if (city.insideStore) {
+      StoreInteriors.addInteriorMesh(data, city.insideStore);
+      OnFoot.addMesh(data, state);
+      return data;
+    }
     if (city.insideLandmark) {
       const landmark = Landmarks.getLandmark(city.insideLandmark);
       if (landmark) addInteriorMesh(data, landmark);
@@ -1212,6 +1324,7 @@
         splashCount: Math.floor(quality.rainSplashes * rainAmount)
       });
     }
+    addRoadRuleSigns(data, city);
     Weapons.addMesh(data, state);
     OnFoot.addMesh(data, state);
     return data;
@@ -1227,6 +1340,7 @@
       VIEW_DISTANCE,
       DISTRICTS,
       getDistrictAt,
+      getNearbyFeatures,
       isRoadAt,
       isSidewalkAt,
       collidesWithBuilding
@@ -1254,6 +1368,8 @@
     createParkedVehicles,
     createIncidents,
     interactWithLandmark,
+    enterStore,
+    exitStore,
     updateState,
     updateAmbient,
     updateTraffic,

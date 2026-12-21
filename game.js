@@ -250,11 +250,12 @@
   function saveProfile() {
     try {
       if (state && state.city) {
-        const parked = state.onFoot && state.city.parkedPosition ? state.city.parkedPosition : state.city;
+        const parked = state.city.insideStore && state.city.storeReturnPosition ? state.city.storeReturnPosition : state.onFoot && state.city.parkedPosition ? state.city.parkedPosition : state.city;
         profile.cityPosition = { x: parked.x, z: parked.z, heading: parked.heading, worldSize: window.CityEngine.CITY_SIZE };
         profile.navigation = state.navigation ? { ...state.navigation } : null;
         if (state.player && window.OnFoot) {
-          profile.player = { ...state.player, onFoot: state.onFoot };
+          const playerPosition = state.city.insideStore && state.city.storeReturnPosition ? state.city.storeReturnPosition : state.player;
+          profile.player = { ...state.player, ...playerPosition, onFoot: state.onFoot };
           if (!state.onFoot) {
             profile.player.x = state.city.x;
             profile.player.z = state.city.z;
@@ -628,7 +629,7 @@
 
   function renderStore() {
     if (!activeStore || !window.OnFoot) return;
-    ui.storeTitle.textContent = activeStore.name;
+    ui.storeTitle.textContent = activeStore.seller ? `${activeStore.name} — ${activeStore.sellerName || 'Seller'}` : activeStore.name;
     ui.storeItems.innerHTML = '';
     window.OnFoot.getStoreItems(activeStore.type).forEach((item) => {
       const button = document.createElement('button');
@@ -745,6 +746,22 @@
     if (!window.OnFoot) return;
     const store = window.OnFoot.getNearbyStore(state);
     if (store) {
+      if (state.city.insideStore) {
+        if (store.exit && window.CityEngine.exitStore) {
+          window.CityEngine.exitStore(state);
+          updateUI();
+          return;
+        }
+        if (store.seller) {
+          openStore(store);
+          return;
+        }
+      }
+      if (store.interior && window.CityEngine.enterStore) {
+        window.CityEngine.enterStore(state, store);
+        updateUI();
+        return;
+      }
       openStore(store);
       return;
     }
@@ -960,7 +977,8 @@
     context.arc(playerX, playerY, 4, 0, Math.PI * 2);
     context.fill();
     const navigationText = window.OnFoot ? window.OnFoot.getNavigationText(state) : '';
-    ui.districtLabel.textContent = `${state.city.district} · Fuel ${Math.round(state.city.fuel)}%${state.city.inTunnel ? ' · Tunnel' : ''}${navigationText ? ` · ${navigationText}` : ''}`;
+    const ruleText = window.RoadRules && state.city.roadRules ? ` · ${window.RoadRules.statusText(state.city.roadRules)}` : '';
+    ui.districtLabel.textContent = `${state.city.district} · Fuel ${Math.round(state.city.fuel)}%${state.city.inTunnel ? ' · Tunnel' : ''}${ruleText}${navigationText ? ` · ${navigationText}` : ''}`;
   }
 
   function updateUI() {
@@ -1109,6 +1127,17 @@
     ui.message.classList.toggle('alert', state.offRoad || state.gameOver);
   }
 
+  function applyRoadRuleFine() {
+    if (!state.city || !state.city.roadFine) return;
+    const fine = state.city.roadFine;
+    state.city.roadFine = 0;
+    profile.money = Math.max(0, profile.money - fine);
+    profile.roadFines = (profile.roadFines || 0) + fine;
+    state.message = `Road rule fine: $${fine}`;
+    state.messageTime = 3;
+    saveProfile();
+  }
+
   function frame(now) {
     const dt = lastTime ? Math.min((now - lastTime) / 1000, graphicsSettings.physics.maxDelta) : 0;
     lastTime = now;
@@ -1135,6 +1164,7 @@
       if (state.mode === 'free-roam' && window.CityEngine) {
         if (!state.city) window.CityEngine.createCityState(state, profile.cityPosition);
         window.CityEngine.updateState(state, input, dt, logic);
+        applyRoadRuleFine();
         state.city.discovered = profile.discovered;
         discovered = window.CityEngine.getNearbyLocations(state.city.x, state.city.z)
           .map((location) => logic.discoverLocation(profile, location.id))

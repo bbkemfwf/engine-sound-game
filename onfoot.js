@@ -9,7 +9,8 @@
   const Geometry = root.Geometry || (typeof require === 'function' ? require('./geometry.js') : null);
   const Materials = root.GameMaterials || (typeof require === 'function' ? require('./materials.js') : null);
   const Logic = root.EngineLogic || (typeof require === 'function' ? require('./logic.js') : null);
-  if (!Geometry || !Materials || !Logic) throw new Error('On-foot dependencies failed to load');
+  const StoreInteriors = root.StoreInteriors || (typeof require === 'function' ? require('./store-interiors.js') : null);
+  if (!Geometry || !Materials || !Logic || !StoreInteriors) throw new Error('On-foot dependencies failed to load');
   const M = Materials.MATERIALS;
   const WEAPONS = [
     { id: 'pistol', name: 'Pistol', price: 250, ammoPrice: 25, capacity: 12, damage: 34, rate: 0.35, range: 55 },
@@ -259,12 +260,16 @@
   }
 
   function getStores(state) {
+    if (state && state.city && state.city.insideStore) {
+      return state.city.insideStore.store ? [state.city.insideStore.store] : [];
+    }
     const fixedStores = getFixedStores();
     const districtStores = getMapStores();
     if (!state || !state.city || !cityProvider) return fixedStores.concat(districtStores);
     updateStoreStream(state.city);
     const districtIds = new Set(districtStores.map((store) => store.id));
-    return fixedStores.concat(districtStores, streamedStores.filter((store) => !districtIds.has(store.id)));
+    return fixedStores.concat(districtStores, streamedStores.filter((store) => !districtIds.has(store.id)))
+      .map((store) => StoreInteriors.linkStore(store, cityProvider));
   }
 
   const ITEM_CATALOG = {};
@@ -306,10 +311,20 @@
   consumable('vegetables', 'Fresh vegetables', 6, 'Restore 35 stamina', { stamina: 35 });
   consumable('honey', 'Local honey', 9, 'Restore 40 stamina', { stamina: 40 });
   consumable('protein', 'Protein shake', 6, 'Restore 55 stamina', { stamina: 55 });
+  consumable('pasta', 'Fresh pasta', 6, 'Restore 35 stamina', { stamina: 35 });
+  consumable('rice', 'Steamed rice', 4, 'Restore 30 stamina', { stamina: 30 });
+  consumable('soup', 'Hot soup', 5, 'Restore 20 health and 20 stamina', { health: 20, stamina: 20 });
+  consumable('salad', 'Garden salad', 5, 'Restore 30 stamina', { stamina: 30 });
+  consumable('pizza', 'Wood-fired pizza', 8, 'Restore 45 stamina', { stamina: 45 });
+  consumable('cake', 'Fruit cake', 6, 'Restore 25 stamina', { stamina: 25 });
+  consumable('juice', 'Fresh juice', 3, 'Restore 25 stamina', { stamina: 25 });
+  consumable('berries', 'Fresh berries', 4, 'Restore 20 stamina', { stamina: 20 });
   consumable('medicine', 'First-aid medicine', 15, 'Restore 60 health', { health: 60 });
   consumable('chocolate', 'Chocolate box', 7, 'Restore 30 stamina', { stamina: 30 });
   consumable('perfume', 'Duty-free perfume', 30, 'Restore 20 stamina and gain reputation', { stamina: 20, reputation: 10 });
   upgrade('running-shoes', 'Running shoes', 120, 'Permanently increase maximum stamina by 20', { maxStamina: 20 });
+  upgrade('trail-shoes', 'Trail running shoes', 180, 'Permanently increase maximum stamina by 30', { maxStamina: 30 });
+  upgrade('race-shoes', 'Racing shoes', 260, 'Permanently increase maximum stamina by 40 and gain 100 XP', { maxStamina: 40, xp: 100 });
   upgrade('workwear', 'Workwear', 150, 'Permanently increase maximum health by 20', { maxHealth: 20 });
   upgrade('backpack', 'Travel backpack', 90, 'Increase maximum stamina by 10', { maxStamina: 10 });
   upgrade('vitamins', 'Daily vitamins', 100, 'Increase maximum health by 10', { maxHealth: 10 });
@@ -333,22 +348,22 @@
 
   const STORE_CATALOGS = {
     gun: WEAPONS.flatMap((weapon) => [weapon.id, `${weapon.id}-ammo`]),
-    market: ['energy', 'water', 'bread', 'coffee', 'pistol-ammo'],
-    grocery: ['water', 'bread', 'milk', 'eggs', 'apples'],
-    hypermarket: ['water', 'bread', 'milk', 'coffee', 'energy', 'backpack', 'training-manual'],
+    market: ['energy', 'water', 'bread', 'coffee', 'pistol-ammo', 'pasta', 'soup', 'juice'],
+    grocery: ['water', 'bread', 'milk', 'eggs', 'apples', 'pasta', 'rice', 'salad', 'berries'],
+    hypermarket: ['water', 'bread', 'milk', 'coffee', 'energy', 'backpack', 'training-manual', 'pizza', 'cake', 'rice', 'trail-shoes'],
     convenience: ['water', 'coffee', 'snacks', 'energy'],
-    bakery: ['bread', 'pastry', 'coffee'],
+    bakery: ['bread', 'pastry', 'coffee', 'cake'],
     butcher: ['beef', 'chicken'],
     fishmonger: ['fish', 'sushi'],
-    deli: ['sandwich', 'cheese', 'bread'],
+    deli: ['sandwich', 'cheese', 'bread', 'pasta', 'salad'],
     liquor: ['wine', 'beer', 'chocolate'],
-    'health-food': ['protein', 'vegetables', 'vitamins'],
-    'farmers-market': ['apples', 'vegetables', 'honey', 'eggs'],
-    department: ['running-shoes', 'workwear', 'backpack', 'designer-jacket'],
+    'health-food': ['protein', 'vegetables', 'vitamins', 'soup', 'juice'],
+    'farmers-market': ['apples', 'vegetables', 'honey', 'eggs', 'berries', 'salad'],
+    department: ['running-shoes', 'trail-shoes', 'race-shoes', 'workwear', 'backpack', 'designer-jacket'],
     'big-box': ['workwear', 'training-manual', 'furniture'],
     'warehouse-club': ['water', 'protein', 'coffee', 'backpack'],
     discount: ['snacks', 'water', 'chocolate', 'kiosk-trinket'],
-    outlet: ['running-shoes', 'designer-jacket', 'vintage-watch'],
+    outlet: ['running-shoes', 'trail-shoes', 'race-shoes', 'designer-jacket', 'vintage-watch'],
     'specialty-book': ['book', 'training-manual', 'city-guide'],
     'specialty-pharmacy': ['medicine', 'vitamins', 'protein'],
     'specialty-toy': ['toy', 'retro-console', 'pop-up-print'],
@@ -363,7 +378,7 @@
     kiosk: ['coffee', 'snacks', 'kiosk-trinket'],
     'duty-free': ['perfume', 'wine', 'chocolate'],
     'specialty-jewelry': ['jewelry', 'vintage-watch'],
-    'specialty-sport': ['running-shoes', 'protein', 'sport-trophy'],
+    'specialty-sport': ['running-shoes', 'trail-shoes', 'race-shoes', 'protein', 'sport-trophy'],
     concept: ['designer-jacket', 'book', 'pop-up-print'],
     'home-improvement': ['workwear', 'training-manual', 'furniture'],
     electronics: ['retro-console', 'electronics-piece', 'training-manual'],
@@ -518,12 +533,27 @@
     ensureState(state);
     const position = state.onFoot ? state.player : state.city;
     if (!position) return null;
-    return getStores(state).find((store) => Math.hypot(store.x - position.x, store.z - position.z) <= radius) || null;
+    if (state.city && state.city.insideStore) {
+      const interior = state.city.insideStore;
+      const interaction = StoreInteriors.getNearbyInteraction(interior, position.x, position.z, radius);
+      if (!interaction || !interior.store) return null;
+      return {
+        ...interior.store,
+        name: interaction.type === 'exit' ? `Exit ${interior.store.name}` : interior.store.name,
+        seller: interaction.type === 'seller',
+        exit: interaction.type === 'exit',
+        sellerName: interaction.type === 'seller' ? interaction.name : interior.store.sellerName
+      };
+    }
+    return getStores(state).find((store) => {
+      const door = store.door || store;
+      return Math.hypot(door.x - position.x, door.z - position.z) <= radius;
+    }) || null;
   }
 
   function getNearbyPedestrian(state, radius = 3) {
     ensureState(state);
-    if (!state.city) return null;
+    if (!state.city || state.city.insideStore) return null;
     const player = state.player;
     return state.city.pedestrians
       .filter((pedestrian) => !pedestrian.down && pedestrian.active !== false)
@@ -939,12 +969,22 @@
     ensureState(state);
     const city = state.city;
     if (!city) return;
+    if (city.insideStore) {
+      if (state.onFoot) addPlayerMesh(data, state);
+      return;
+    }
     const viewDistance = root.CityEngine && Number.isFinite(root.CityEngine.VIEW_DISTANCE) ? root.CityEngine.VIEW_DISTANCE : 180;
     getStores(state).forEach((store) => {
       if (Math.hypot(store.x - city.x, store.z - city.z) > viewDistance) return;
       const color = store.type === 'market' ? [0.1, 0.8, 0.35] : [0.95, 0.55, 0.08];
-      Geometry.addBox(data, [store.x, 1.5, store.z], [2.4, 3, 2.4], color, M.BUILDING);
-      Geometry.addBox(data, [store.x, 3.4, store.z], [0.35, 1.2, 0.35], color, M.EMISSIVE);
+      if (store.interior) {
+        Geometry.addBox(data, [store.x, 1.5, store.z], [3.4, 3, 0.5], [0.18, 0.22, 0.28], M.BUILDING);
+        Geometry.addBox(data, [store.x, 1.4, store.z - 0.3], [1.8, 2.6, 0.2], [0.06, 0.18, 0.28], M.GLASS);
+        Geometry.addBox(data, [store.x, 3.4, store.z], [2.8, 0.8, 0.35], color, M.EMISSIVE);
+      } else {
+        Geometry.addBox(data, [store.x, 1.5, store.z], [2.4, 3, 2.4], color, M.BUILDING);
+        Geometry.addBox(data, [store.x, 3.4, store.z], [0.35, 1.2, 0.35], color, M.EMISSIVE);
+      }
     });
     if (state.navigation) {
       const navigation = state.navigation;
