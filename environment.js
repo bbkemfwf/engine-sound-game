@@ -62,7 +62,7 @@
   }
 
   function create(gl, options = {}) {
-    const size = options.size || 16;
+    const size = options.size || 48;
     let texture = null;
     let lastKey = '';
     function supported() {
