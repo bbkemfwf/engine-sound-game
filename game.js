@@ -59,6 +59,7 @@
     menuGarage: document.getElementById('menu-garage'),
     menuCareer: document.getElementById('menu-career'),
     menuSettings: document.getElementById('menu-settings'),
+    menuShare: document.getElementById('menu-share'),
     menuHome: document.getElementById('menu-home'),
     modeSelect: document.getElementById('mode-select'),
     activitySelect: document.getElementById('activity-select'),
@@ -189,6 +190,29 @@
     ui.overlaySubtitle.textContent = 'Try a modern browser with Canvas support.';
     ui.start.disabled = true;
     return;
+  }
+
+  async function shareGame() {
+    const shareData = {
+      title: 'Ultimate Racing',
+      text: 'Explore a huge 3D city, drive 154+ vehicles and build your driving career. Play free!',
+      url: window.location.href
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        if (ui.message) ui.message.textContent = 'Thanks for sharing Ultimate Racing!';
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareData.url);
+        if (ui.message) ui.message.textContent = 'Game link copied. Send it to a friend!';
+      } else {
+        if (ui.message) ui.message.textContent = 'Copy this page address to invite a friend: ' + shareData.url;
+      }
+    } catch (error) {
+      if (error && error.name !== 'AbortError' && ui.message) {
+        ui.message.textContent = 'Sharing is unavailable here. Copy the page address to invite a friend.';
+      }
+    }
   }
 
   function migrateCityPosition(position) {
@@ -1435,6 +1459,7 @@
   ui.menuGarage.addEventListener('click', () => closeMainMenu('garage'));
   ui.menuCareer.addEventListener('click', () => closeMainMenu('career'));
   ui.menuSettings.addEventListener('click', () => closeMainMenu('settings'));
+  if (ui.menuShare) ui.menuShare.addEventListener('click', shareGame);
   ui.menuHome.addEventListener('click', showMainMenu);
   ui.start.addEventListener('click', startGame);
   if (ui.startActivity) ui.startActivity.addEventListener('click', startSelectedActivity);
