@@ -10,7 +10,8 @@
   const QUALITY_PRESETS = Object.freeze({
     low: Object.freeze({ contactShadows: false, shadowMap: false, reflections: false, ao: false, rainDrops: 48, rainSplashes: 12, textureSize: 128, textureBudget: 4 }),
     medium: Object.freeze({ contactShadows: true, shadowMap: false, reflections: true, ao: true, rainDrops: 80, rainSplashes: 20, textureSize: 256, textureBudget: 8 }),
-    high: Object.freeze({ contactShadows: true, shadowMap: true, reflections: true, ao: true, rainDrops: 120, rainSplashes: 28, textureSize: 512, textureBudget: 16 })
+    high: Object.freeze({ contactShadows: true, shadowMap: true, reflections: true, ao: true, rainDrops: 120, rainSplashes: 28, textureSize: 512, textureBudget: 16 }),
+    ultra: Object.freeze({ contactShadows: true, shadowMap: true, reflections: true, ao: true, rainDrops: 160, rainSplashes: 40, textureSize: 1024, textureBudget: 24 })
   });
   const DEFAULT_CONFIG = Object.freeze({
     quality: 'high',
