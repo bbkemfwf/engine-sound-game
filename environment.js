@@ -19,21 +19,42 @@
     const pixels = new Uint8Array(size * size * 4);
     const sky = lighting.reflection || lighting.sky;
     const fog = lighting.fog || sky;
+    const sunDirection = [0.34, 0.72, 0.42];
+    const sunLength = Math.hypot(...sunDirection);
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
+        const u = (x / Math.max(1, size - 1)) * 2 - 1;
+        const v = (y / Math.max(1, size - 1)) * 2 - 1;
+        let direction;
+        if (face === 0) direction = [1, -v, -u];
+        else if (face === 1) direction = [-1, -v, u];
+        else if (face === 2) direction = [u, 1, v];
+        else if (face === 3) direction = [u, -1, -v];
+        else if (face === 4) direction = [u, -v, 1];
+        else direction = [-u, -v, -1];
+        const length = Math.hypot(...direction) || 1;
+        direction = direction.map((channel) => channel / length);
+        const elevation = clamp(direction[1] * 0.5 + 0.5);
+        const horizon = clamp((direction[1] + 0.12) * 2.8);
+        const horizonGlow = Math.exp(-Math.pow((direction[1] - 0.035) * 9, 2));
+        const sunDot = Math.max(0, direction.reduce((sum, channel, index) => sum + channel * sunDirection[index] / sunLength, 0));
+        const sunDisc = Math.pow(sunDot, 180);
+        const sunHalo = Math.pow(sunDot, 12) * 0.22;
+        const cloudNoise = hash(Math.floor((direction[0] + 1) * 42), Math.floor((direction[2] + 1) * 42), 7);
+        const cloudBand = direction[1] > 0.08 && direction[1] < 0.72
+          ? clamp((cloudNoise - 0.58) * 1.8) * 0.12
+          : 0;
+        const color = sky.map((channel, index) => {
+          const atmospheric = fog[index] + (channel - fog[index]) * horizon;
+          const warm = [0.22, 0.105, 0.045][index] * horizonGlow * 0.42;
+          const cloud = (1 - atmospheric) * cloudBand;
+          const glow = [1, 0.72, 0.42][index] * (sunDisc * 0.72 + sunHalo);
+          return clamp(atmospheric + warm + cloud + glow);
+        });
         const offset = (y * size + x) * 4;
-        const vertical = y / (size - 1);
-        const horizon = clamp(vertical * 1.4);
-        let color = sky.map((channel, index) => fog[index] + (channel - fog[index]) * horizon);
-        if (face !== 2 && face !== 3 && vertical < 0.58 && hash(x, y, face) > 0.72) {
-          color = color.map((channel) => channel * 0.35);
-        }
-        if (face === 2 && Math.hypot(x - size / 2, y - size / 2) < size * 0.18) {
-          color = color.map((channel) => Math.min(1, channel + 0.35));
-        }
-        pixels[offset] = Math.round(clamp(color[0]) * 255);
-        pixels[offset + 1] = Math.round(clamp(color[1]) * 255);
-        pixels[offset + 2] = Math.round(clamp(color[2]) * 255);
+        pixels[offset] = Math.round(color[0] * 255);
+        pixels[offset + 1] = Math.round(color[1] * 255);
+        pixels[offset + 2] = Math.round(color[2] * 255);
         pixels[offset + 3] = 255;
       }
     }
